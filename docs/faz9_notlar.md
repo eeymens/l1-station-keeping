@@ -113,11 +113,11 @@ LSTM'li PPO, MLP'li PPO'dan ~10 kat yavaş: Bir seed için MLP ~25 dk sürerken 
 
 | k | DR-PPO | MEM-PPO | LSTM-PPO | LSTM / DR-PPO | Domine edilmeyen LSTM seed'i |
 | --- | --- | --- | --- | --- | --- |
-| 0 (tutma) | 5.92 | 12.20 | 8.06 | 1.50 | 0/5 |
-| 0.5 | 1.095 | 1.332 | 1.008 | 0.90 | 2/5 |
-| 1 | 1.057 | 1.151 | 0.996 | 0.94 | 4/5 |
-| 2 | 1.028 | 1.071 | 0.998 | 0.97 | 4/5 |
-| 4 | 1.017 | 1.045 | 1.000 | 0.98 | 4/5 |
+| 0 (tutma) | 5.94 | 12.24 | 8.10 | 1.50 | 0/5 |
+| 0.5 | 1.095 | 1.331 | 1.007 | 0.90 | 2/5 |
+| 1 | 1.057 | 1.150 | 0.996 | 0.94 | 4/5 |
+| 2 | 1.026 | 1.071 | 0.998 | 0.97 | 4/5 |
+| 4 | 1.016 | 1.044 | 1.000 | 0.98 | 4/5 |
 
 Kurtarmada (acquisition) LSTM-PPO yine DR-PPO'dan biraz ucuz ama 25 durumun 25'inde domine ediliyor.
 
@@ -208,8 +208,8 @@ Hiçbir kontrolcü Ay ile tasarlanmadı ya da eğitilmedi. Hepsi Ay'la burada **
 
 | | Sadece Ay | k=1 + Ay |
 | --- | --- | --- |
-| Bias-LQR | 10.11 m/s | 10.52 m/s |
-| Harmonic-LQR | 4.97 m/s | 6.32 m/s |
+| Bias-LQR | 9.98 m/s | 10.39 m/s |
+| Harmonic-LQR | 4.96 m/s | 6.32 m/s |
 
 Ay'ın frekansını filtreye koymak maliyeti yarıya indiriyor. İç model ilkesi çalışıyor.
 
@@ -226,12 +226,12 @@ Ay'ın frekansını filtreye koymak maliyeti yarıya indiriyor. İç model ilkes
 
 > **Güncelleme (28 Kasım 2026, denetim K3, `scripts/21_k3_tuning_sweep.py`): Aşağıdaki "2/5, sınırın altında" sonucu geri çekildi.** Yukarıdaki aramalar Kalman filtresinin süreç gürültüsünü (`bias_walk_mps2`) 2e-10'da sabit bırakmıştı. Bu parametre de tarandı: Bias-LQR ve Harmonic-LQR için 1e-11 – 1e-6 arası 11 değer, LQI için integral süresi 7.5–960 gün arası 8 değer, hepsi 11 r_ref × 41 ρ ile çaprazlandı. Eski tasarımlar da eklenince toplam 14.954 tasarım oldu. Eleme, başka hiçbir yerde kullanılmayan 300–309 seed'lerinde yapıldı. Nihai karşılaştırma 200–299 seed'lerinde, eşleştirilmiş bootstrap ile yapıldı. Sonuç: DR-PPO-M seed 2 → 1.027× (domine ediliyor), seed 4 → 0.998× (95 % GA 0.995–1.000, domine edilmiyor ama fark %0.2, yani yılda 0.01 m/s; istatistiksel olarak sınırın *üstünde*). **5'te 1, ve o da sınırın üstünde.** RES-PPO-M de 5 seed'in hepsinde domine ediliyor (1.015–1.022×). Ay'ı bilmeyen klasiğe göre oran 0.74–0.98× oldu, çünkü Bias-LQR'nin filtresi hızlandırılınca salınımı kısmen takip edebiliyor. Doğru okuma: **Ay'ı modelleyen ve filtresi ayarlanmış klasik kontrolcü, en iyi RL ile aynı seviyede, diğerlerinden de iyi.** Bu tabloda k=1 + Ay için güncel "domine edilmeyen" değerleri DR-PPO-M'de 1/5, RES-PPO-M'de 0/5. Ayrıca bw ≤ 1e-10'da Harmonic-LQR'nin Riccati denklemi çözülemiyordu; `riccati="balanced"` ile düzeltildi.
 
-- **RES-PPO-M** (Harmonic-LQR'nin üstüne residual): Yoğun aramadan sonra zarfın 1.000–1.006 katında. Faz 8'deki RES-PPO ile aynı desen: Sınıra ulaşıyor ama geçemiyor.
+- **RES-PPO-M** (Harmonic-LQR'nin üstüne residual): Yoğun aramadan sonra zarfın 0.999–1.005 katında. Faz 8'deki RES-PPO ile aynı desen: Sınıra ulaşıyor ama geçemiyor.
 - **DR-PPO-M** (sıfırdan öğrenen, Ay ile eğitilmiş): Ay'ı bilmeyen klasik tasarımlara göre **%9–31 daha az yakıt** harcıyor (0.69–0.91×). Bunu Ay'ın frekansını kimse ona söylemeden, sadece veriden öğrendi.
-- **En önemli sonuç:** DR-PPO-M'in 2 seed'i (2 ve 4), k=1 + Ay koşulunda Ay'ın frekansını bilen Harmonic-LQR'nin bile **sınırının altında** kalıyor: test seed'lerinde zarfın 0.983–0.986 katı.
+- **En önemli sonuç:** DR-PPO-M'in 2 seed'i (2 ve 4), k=1 + Ay koşulunda Ay'ın frekansını bilen Harmonic-LQR'nin bile **sınırının altında** kalıyor: test seed'lerinde zarfın 0.982–0.984 katı (balanced Riccati ile; bu iddia sonra K3'te geri çekildi).
 - **Doğrulama** (`scripts/19` ve `scripts/20`):
   - Yoğun arama: Harmonic-LQR ve Bias-LQR, r_ref 10–1000 km × 41 ρ değeri, koşul başına 902 ek tasarım. 2 ajan hâlâ domine edilmiyor. 3. seed bu aramada domine edildi, o yüzden 3 değil 2 diyoruz.
-  - **100 yeni seed (200–299)**, çevredeki 538 klasik tasarımla: İki ajan da domine edilmiyor, zarfın 0.984–0.986 katında. Sonuç tutarlı.
+  - **100 yeni seed (200–299)**, çevredeki 539 klasik tasarımla: İki ajan da domine edilmiyor, zarfın 0.983–0.985 katında. Sonuç tutarlı.
 
 **Bu projenin ilk "RL klasik sınırın altında" sonucu.** Ama dürüst olmak lazım, sonuç dar:
 - 5 seed'in sadece 2'si,

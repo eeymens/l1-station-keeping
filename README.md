@@ -8,9 +8,9 @@ The Sun–Earth L1 point sits about 1.49 million km sunward of Earth. It is an e
 
 **Phase 7: what if the real physics differs from the model?** With solar radiation pressure (SRP) and Earth's elliptic orbit added to the simulator only, plain LQR degrades (≈30× the nominal fuel at realistic SRP) and PPO trained with domain randomisation gets within 1.01–1.13× of the best classical fuel while holding L1 to 0.8–3 km. But once the classical side gets its textbook fixes (integral action, a Kalman disturbance estimator), all 80 RL test cases are still dominated. The eccentricity alone has almost no effect; SRP is what matters.
 
-**Phase 8: give RL the missing information.** A memory of the last 10 observations makes PPO *worse*. A residual PPO correction on top of the Kalman bias-estimating LQR is the first learned controller that is **not dominated**: on 100 fresh seeds and after a dense search of 1,011 classical designs per severity, no classical design beats it while holding under SRP. Its edge is at most 0.6 % (≤ 0.01 m/s per year), though, so RL *reaches* the classical frontier rather than moving it.
+**Phase 8: give RL the missing information.** A memory of the last 10 observations makes PPO *worse*. A residual PPO correction on top of the Kalman bias-estimating LQR is the first learned controller that is **not dominated**: on 100 fresh seeds and after a dense search of 1,011 classical designs per severity, no classical design beats it while holding under SRP. Its edge is at most 0.7 % (≤ 0.01 m/s per year), though, so RL *reaches* the classical frontier rather than moving it.
 
-**Phase 9: the Moon, a reality check and a recurrent policy.** The Moon's pull near L1 *oscillates* (mostly every 14.8 days) on top of a constant part 1.9× SRP, the case where RL was expected to gain. A classical controller that models the Moon's known frequency (Harmonic-LQR, internal model principle) leads the classical side. PPO trained with the Moon spends 0.74–0.98× the fuel of classical controllers that do *not* model it. Against Harmonic-LQR the earlier result (2 of 5 seeds 1.4–1.6 % below its frontier) **did not survive tuning its Kalman filter** (audit K3, `scripts/21`): with the filter's process noise searched too (14,954 designs, seeds kept clean), Harmonic-LQR dominates 4 of 5 training seeds on 100 fresh seeds, and the fifth is 0.998× its frontier (95 % CI 0.995–1.000), i.e. on it. **Once the classical controller models the Moon and is tuned, the gap closes.** Our fuel costs are also in the range of flown L1/L2 missions (SOHO, ACE, WIND, JWST). A recurrent (LSTM) PPO answers phase 8's memory failure: it was the network, not the information. LSTM-PPO uses less fuel than DR-PPO in 33 of 40 cases with SRP and, while holding, 14 of 20 seed/severity cases are not dominated by any classical design: the first *purely learned* controller on the SRP frontier, though not beyond it.
+**Phase 9: the Moon, a reality check and a recurrent policy.** The Moon's pull near L1 *oscillates* (mostly every 14.8 days) on top of a constant part 1.9× SRP, the case where RL was expected to gain. A classical controller that models the Moon's known frequency (Harmonic-LQR, internal model principle) leads the classical side. PPO trained with the Moon spends 0.74–0.98× the fuel of classical controllers that do *not* model it. Against Harmonic-LQR the earlier result (2 of 5 seeds 1.4–1.6 % below its frontier) **did not survive tuning its Kalman filter** (audit K3, `scripts/21`): with the filter's process noise searched too (14,954 designs, seeds kept clean), Harmonic-LQR dominates 4 of 5 training seeds on 100 fresh seeds, and the fifth is 0.998× its frontier (95 % CI 0.995–1.000), i.e. on it. **Once the classical controller models the Moon and is tuned, the gap closes.** Our fuel costs are also in the range of flown L1/L2 missions (SOHO, ACE, WIND, JWST). A recurrent (LSTM) PPO answers phase 8's memory failure: it was the network, not the information. LSTM-PPO uses less fuel than DR-PPO in 33 of 40 cases with SRP and, while holding, comes within 0.3–5.6 % of the classical frontier on 100 fresh seeds, but **it is not on it**: once the Bias-LQR filter's process noise is tuned too (audit Ö2, `scripts/24`, seeds kept clean), a classical design dominates it in all 15 seed/severity cases (14 of 20 were undominated on the test seeds against the untuned phase-7 designs).
 
 📄 **Paper draft:** [`paper/main.pdf`](paper/main.pdf) · **Reproduce everything:** `make reproduce` (see [Reproducing the results](#reproducing-the-results))
 
@@ -168,16 +168,16 @@ Explanatory notes in Turkish (equations, design choices, which line does what): 
 
 | k | Holding: DR-PPO | MEM-PPO | RES-PPO | RES-PPO seeds not dominated |
 | --- | --- | --- | --- | --- |
-| 0 | 5.92 ± 1.87 | 12.20 ± 5.10 | 0.987 ± 0.093 | 3/5 |
-| 0.5 | 1.095 ± 0.029 | 1.332 ± 0.200 | 0.990 ± 0.005 | 5/5 |
-| 1 | 1.057 ± 0.016 | 1.151 ± 0.104 | 0.994 ± 0.001 | 5/5 |
-| 2 | 1.028 ± 0.009 | 1.071 ± 0.056 | 0.996 ± 0.003 | 5/5 |
-| 4 | 1.017 ± 0.008 | 1.045 ± 0.017 | 0.999 ± 0.003 | 3/5 |
+| 0 | 5.94 ± 1.88 | 12.24 ± 5.11 | 0.992 ± 0.092 | 3/5 |
+| 0.5 | 1.095 ± 0.029 | 1.331 ± 0.200 | 0.990 ± 0.005 | 5/5 |
+| 1 | 1.057 ± 0.016 | 1.150 ± 0.103 | 0.994 ± 0.001 | 5/5 |
+| 2 | 1.026 ± 0.010 | 1.071 ± 0.056 | 0.996 ± 0.003 | 5/5 |
+| 4 | 1.016 ± 0.008 | 1.044 ± 0.017 | 0.999 ± 0.003 | 3/5 |
 
 - **Memory did not help.** MEM-PPO is worse than DR-PPO in all 10 k/scenario combinations and much less consistent across seeds. Stacked observations carry the information but also 10× the navigation noise; with the unchanged training budget the network did not learn to use it.
 - **Residual RL reaches the frontier.** RES-PPO slides its base *along* the Bias-LQR frontier towards tighter tracking (k = 1: base 18 km / 1.75 m/s → 6.4 km / 1.87 m/s). In recovery it is dominated in all 25 cases (1.03–1.07× the envelope).
-- **Confirmation** (`scripts/14_confirmation.py`): 100 fresh seeds (200–299), 570 Bias-LQR and LQI designs per severity (r_ref = 1000/300/100/30/10 km × 57 ρ, at k = 0.5, 1, 2), paired bootstrap. RES-PPO is not dominated in 13 of 15 holding cases, at 0.994–1.001× the envelope.
-- **Dense frontier search** (`scripts/15_frontier_search.py`): because the envelope is very flat, Bias-LQR's two tuning parameters were searched on a 21 × 21 grid around the agents (1,011 designs per severity in total). **None dominates any of the 10 agents; 9 of 10 lie below the envelope, by at most 0.6 % (≤ 0.010 m/s per year).**
+- **Confirmation** (`scripts/14_confirmation.py`): 100 fresh seeds (200–299), 570 Bias-LQR and LQI designs per severity (r_ref = 1000/300/100/30/10 km × 57 ρ, at k = 0.5, 1, 2), paired bootstrap. RES-PPO is not dominated in 14 of 15 holding cases, at 0.993–1.001× the envelope.
+- **Dense frontier search** (`scripts/15_frontier_search.py`): because the envelope is very flat, Bias-LQR's two tuning parameters were searched on a 21 × 21 grid around the agents (1,011 designs per severity in total). **None dominates any of the 10 agents; 9 of 10 lie below the envelope, by at most 0.7 % (≤ 0.010 m/s per year).**
 
 So residual RL *matches* the best classical controller while holding under SRP, with a margin too small to matter physically. It learned to re-tune its classical base along the frontier, not a better control law. A practical upside: a zero action recovers the trusted classical controller.
 
@@ -208,11 +208,11 @@ With the Moon included (below), holding within 10 km costs 6.3 m/s per year and 
 
 | k | DR-PPO | MEM-PPO | LSTM-PPO | LSTM seeds not dominated |
 | --- | --- | --- | --- | --- |
-| 0 (holding) | 5.92 | 12.20 | 8.06 | 0/5 |
-| 0.5 | 1.095 | 1.332 | 1.008 | 2/5 |
-| 1 | 1.057 | 1.151 | 0.996 | 4/5 |
-| 2 | 1.028 | 1.071 | 0.998 | 4/5 |
-| 4 | 1.017 | 1.045 | 1.000 | 4/5 |
+| 0 (holding) | 5.94 | 12.24 | 8.10 | 0/5 |
+| 0.5 | 1.095 | 1.331 | 1.007 | 2/5 |
+| 1 | 1.057 | 1.150 | 0.996 | 4/5 |
+| 2 | 1.026 | 1.071 | 0.998 | 4/5 |
+| 4 | 1.016 | 1.044 | 1.000 | 4/5 |
 
 So phase 8's memory failure was the architecture, not missing information. **But it does not reach the frontier** (audit Ö2/Ö11, `scripts/24_lstm_frontier_check.py`): with a dense classical grid screened on seeds 310–319 (incl. the Kalman filter's random walk 2e-11–5e-9 m/s²) and everything flown on fresh seeds 200–299, LSTM-PPO is 1.003–1.056× the classical envelope (95 % bootstrap CIs all above 1) and dominated in 15 of 15 cases (k = 0.5, 1, 2). Against the untuned designs alone, 9 of 15 are undominated. Per-seed results: `experiments/lstm_check_agents.csv`. Other limits: without SRP (k = 0) the LSTM spends 1.5× DR-PPO's fuel, and in recovery all 25 cases are dominated. Full table (incl. recovery) in the paper. Raw results: `experiments/phase9.csv`.
 
@@ -222,26 +222,26 @@ Holding, test seeds, Δv ÷ cheapest classical design at least as accurate (mean
 
 | | Moon: × Moon-agnostic classical | × all classical | not dom. | k = 1 + Moon: × agnostic | × all | not dom. |
 | --- | --- | --- | --- | --- | --- | --- |
-| DR-PPO | 2.06 | 3.19 | 0/5 | 1.54 | 2.16 | 0/5 |
+| DR-PPO | 2.07 | 3.19 | 0/5 | 1.54 | 2.15 | 0/5 |
 | MEM-PPO | 1.22 | 1.55 | 0/5 | 1.16 | 1.27 | 0/5 |
 | RES-PPO | 1.01 | 1.31 | 0/5 | 1.00 | 1.09 | 0/5 |
 | LSTM-PPO | 1.84 | 2.26 | 0/5 | 1.46 | 1.54 | 0/5 |
-| DR-PPO-M (trained with the Moon) | 0.88 | 1.36 | 0/5 | 0.82 | 1.03 | 1/5 |
-| RES-PPO-M (trained with the Moon) | 0.79 | 0.98 | 0/5 | 0.93 | 0.98 | 0/5 |
+| DR-PPO-M (trained with the Moon) | 0.89 | 1.36 | 0/5 | 0.82 | 1.03 | 1/5 |
+| RES-PPO-M (trained with the Moon) | 0.79 | 0.98 | 1/5 | 0.93 | 0.98 | 0/5 |
 
 "Not dom." for DR-PPO-M and RES-PPO-M at k = 1 + Moon is after the filter-tuning search of `scripts/21` (it was 2/5 and 3/5 before).
 
 - **Memory helps here.** MEM-PPO, worse than DR-PPO under SRP, needs half its fuel under the Moon.
-- **RES-PPO-M** sat on the frontier of the phase-9 sweep (1.000–1.006× the dense envelope); against tuned filters it is dominated in every seed (1.015–1.022×, test seeds).
-- **DR-PPO-M seeds 2 and 4** were 0.983–0.986× the dense envelope (test and fresh seeds). That sweep left the Kalman filters' process noise `bias_walk_mps2` at 2e-10. **Audit K3 fix** (`scripts/21_k3_tuning_sweep.py`): `bias_walk` 1e-11 – 1e-6 m/s² (11 values) for Bias-LQR and Harmonic-LQR, LQI's integral time 7.5–960 days (8 values), each × 11 r_ref × 41 ρ, plus all earlier designs — 14,954 designs screened on unused seeds 300–309, the 1,992 within 2 % of the screening envelope flown on fresh seeds 200–299 (and test seeds as a check), paired bootstrap over seeds:
+- **RES-PPO-M** sat on the frontier of the phase-9 sweep (0.999–1.005× the dense envelope); against tuned filters it is dominated in every seed (1.015–1.022×, test seeds).
+- **DR-PPO-M seeds 2 and 4** were 0.982–0.985× the dense envelope (test and fresh seeds). That sweep left the Kalman filters' process noise `bias_walk_mps2` at 2e-10. **Audit K3 fix** (`scripts/21_k3_tuning_sweep.py`): `bias_walk` 1e-11 – 1e-6 m/s² (11 values) for Bias-LQR and Harmonic-LQR, LQI's integral time 7.5–960 days (8 values), each × 11 r_ref × 41 ρ, plus all earlier designs — 14,954 designs screened on unused seeds 300–309, the 1,992 within 2 % of the screening envelope flown on fresh seeds 200–299 (and test seeds as a check), paired bootstrap over seeds:
 
 | DR-PPO-M seed | km | Δv [m/s] | envelope, before | envelope, after (fresh) | 95 % CI | not dominated |
 |---|---|---|---|---|---|---|
 | 0 | 16 | 6.335 | – | 1.138 | 1.136–1.140 | no |
 | 1 | 14 | 6.459 | – | 1.144 | 1.141–1.147 | no |
-| 2 | 170 | 3.864 | 0.986 | 1.027 | 1.021–1.032 | no |
+| 2 | 170 | 3.864 | 0.985 | 1.027 | 1.021–1.032 | no |
 | 3 | 151 | 4.220 | – | 1.062 | 1.059–1.065 | no |
-| 4 | 29 | 5.346 | 0.984 | 0.998 | 0.995–1.000 | yes (98 % of resamples) |
+| 4 | 29 | 5.346 | 0.983 | 0.998 | 0.995–1.000 | yes (98 % of resamples) |
 
   A faster Harmonic-LQR filter (`bias_walk` ≈ 3e-9 – 1e-8) moves its frontier down; the optimum is flat above that. Seed 4's 0.2 % (0.01 m/s per year) is within the frontier's statistical resolution. The earlier "below the classical frontier" claim is withdrawn.
 - The filter Riccati equation of Harmonic-LQR could not be solved for `bias_walk ≤ 1e-10` (scipy's Schur method fails on the badly scaled problem). `riccati="balanced"` solves the same equation in scaled coordinates; failures raise `RiccatiError` and are logged by the sweep (0 in practice). The default stays `"legacy"` so every committed result reproduces bit for bit.
