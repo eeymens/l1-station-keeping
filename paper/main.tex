@@ -34,8 +34,9 @@ $e$-folding time of \efoldDays~days, unless it fires its thrusters regularly.
 We ask whether a deep reinforcement learning (RL) agent can hold it there with
 less fuel than a linear--quadratic regulator (LQR). All controllers fly the same
 nonlinear planar circular restricted three-body model with navigation errors,
-thrust errors and unmodelled forces, and are scored on 20 held-out random
-seeds. A DQN agent with 25 discrete actions keeps the spacecraft in every test
+thrust errors and unmodelled forces, and are scored on 20 test seeds never used
+for training or model selection; the frontier claims are re-checked on 100
+fresh seeds. A DQN agent with 25 discrete actions keeps the spacecraft in every test
 episode but needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of LQR. With a
 continuous action and a cubic thrust map, PPO reaches the right thrust scale and
 spends \cubHoldDv~m/s per year while holding (LQR: \lqrHoldDv~m/s). Comparing
@@ -253,11 +254,21 @@ episode we record $\dv$ over the year, the mean and RMS distance from $L_1$,
 and whether the spacecraft was kept for the full year.
 
 \paragraph{Test protocol.}
-During training and model selection, agents are only ever evaluated on seeds
-0--4. All results in this paper use seeds 100--119, which are never touched
-until the final evaluation. Because the seed fixes every random draw, all
-controllers meet exactly the same navigation errors, thrust errors and
-disturbances, draw for draw.
+Training episodes are generated from the training seed (environment seeds
+0--11 over all runs), and checkpoint selection during training scores the
+agents on seeds 0--4 only. The tables use seeds 100--119, which no agent was
+trained or selected on. They were not untouched, however: the study ran in
+nine phases, and the test-seed results of one phase guided the design of the
+next. For example, the range of classical position scales $r_\text{ref}$ was
+widened after the DR-PPO test results had been seen
+(Section~\ref{sec:mismatch}), and the later RL families were designed in
+response to earlier test results. The test seeds are therefore a development
+set rather than a clean hold-out. For this reason every frontier claim was
+re-checked on 100 fresh seeds (200--299) that played no part in any decision,
+and any further search of classical designs was screened on separate seeds
+(300--319) before flying the fresh ones (Sections~\ref{sec:phase8}--\ref{sec:moon}).
+Because the seed fixes every random draw, all controllers meet exactly the
+same navigation errors, thrust errors and disturbances, draw for draw.
 
 \paragraph{Simplifications.}
 Real $L_1$ missions fly halo or Lissajous orbits around the point rather than
