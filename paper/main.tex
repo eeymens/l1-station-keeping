@@ -37,7 +37,8 @@ nonlinear planar circular restricted three-body model with navigation errors,
 thrust errors and unmodelled forces, and are scored on 20 test seeds never used
 for training or model selection; the frontier claims are re-checked on 100
 fresh seeds. A DQN agent with 25 discrete actions keeps the spacecraft in every test
-episode but needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of LQR. With a
+episode but, in two runs with one training seed each (a single-seed result),
+needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of LQR. With a
 continuous action and a cubic thrust map, PPO reaches the right thrust scale and
 spends \cubHoldDv~m/s per year while holding (LQR: \lqrHoldDv~m/s). Comparing
 against LQR tuned to the \emph{same} tracking accuracy, PPO needs
@@ -108,7 +109,8 @@ Our contributions are:
 \item Evidence that the action representation, not the learning algorithm, is
       the main reason DQN needs much more fuel: a continuous PPO agent with a
       cubic thrust map reduces the gap from \dqnRatioMin--\dqnRatioMax$\times$
-      to \cubRatioMin--\cubRatioMax$\times$.
+      (DQN, one training seed) to \cubRatioMin--\cubRatioMax$\times$ (PPO,
+      three training seeds).
 \item A seed study showing which conclusions hold across training seeds and
       which do not \cite{henderson2018,agarwal2021}.
 \end{enumerate}
@@ -452,7 +454,10 @@ mode keeps growing while the controller waits.
 Table~\ref{tab:main} summarises the test results. Every learned controller
 keeps the spacecraft in every test episode, so the question is purely one of
 fuel and accuracy. DQN needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of
-LQR. PPO with the cubic map spends \cubHoldDv~m/s while holding, much closer to
+LQR ($\rho = 3$) over its two runs and both scenarios. Both runs used training
+seed 0 and differ in their hyperparameters, so unlike the PPO results below
+this range carries no seed-to-seed variation and should be read as a
+single-seed result. PPO with the cubic map spends \cubHoldDv~m/s while holding, much closer to
 LQR's \lqrHoldDv~m/s, and the linear map lies in between.
 
 \begin{table}[t]
@@ -1024,8 +1029,9 @@ remains Pareto-optimal on fuel and accuracy against DQN and PPO agents trained
 on identical physics and errors. Most of the initial gap between DQN and LQR
 came from the coarse discrete action set: with a continuous action and a cubic
 thrust map, PPO reaches the right thrust scale and needs
-\cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the same accuracy instead of
-\dqnRatioMin--\dqnRatioMax$\times$. When solar radiation pressure, which the
+\cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the same accuracy, against
+\dqnRatioMin--\dqnRatioMax$\times$ for DQN (one training seed, against LQR
+with $\rho = 3$). When solar radiation pressure, which the
 controllers do not model, is added, plain LQR degrades and a domain-randomised
 PPO agent comes within \mmDrHoldMin--\mmDrHoldMax$\times$ of the best classical
 fuel. Classical controllers with integral action or a disturbance estimator
