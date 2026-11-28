@@ -44,8 +44,8 @@ spends \cubHoldDv~m/s per year while holding (LQR: \lqrHoldDv~m/s). Comparing
 against LQR tuned to the \emph{same} tracking accuracy, PPO needs
 \cubRatioMin--\cubRatioMax$\times$ LQR's fuel across three training seeds and
 never reaches the LQR fuel--accuracy curve. Most of the DQN--LQR gap therefore
-came from the action representation, not from learning, but LQR remains
-Pareto-optimal. Two single-run findings did not survive retraining with new
+came from the action representation, not from learning, but no learned agent
+reaches LQR's fuel--accuracy curve. Two single-run findings did not survive retraining with new
 seeds, including an apparent advantage of PPO under a thrust limit; we report
 them as a cautionary example. Finally, we fly every controller in dynamics its
 model does not contain: Earth's elliptic orbit and solar radiation pressure
@@ -96,7 +96,10 @@ accuracy?}
 \end{quote}
 We expected LQR to be hard to beat, because the motion stays in a region where
 the linearised dynamics are very accurate and LQR is the optimal controller for
-linear dynamics and quadratic cost. The value of the experiment is in measuring
+linear dynamics and quadratic cost when the state is known exactly. With noisy
+measurements the optimal linear controller is LQG (LQR with a Kalman filter);
+our baseline LQR acts on the noisy estimate without a filter, so it is a strong
+but not an optimal reference. The value of the experiment is in measuring
 \emph{how close} RL gets, and \emph{why} it falls short.
 
 Our contributions are:
@@ -518,7 +521,7 @@ the cubic-map agent needs \cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the
 same accuracy (mean \cubHoldRatio), the linear map \linHoldRatio. In recovery,
 the cubic agent needs \cubAcqRatioMin--\cubAcqRatioMax$\times$ or is dominated.
 \textbf{No model, in any training seed or scenario, reaches the LQR curve:
-LQR is Pareto-optimal on this problem.}
+among the controllers tested, LQR alone is on the Pareto front.}
 
 \subsection{Why the gap shrank: the action representation}
 
@@ -993,8 +996,10 @@ Different tasks: compare orders of magnitude only.}
 Near $L_1$ the deviations stay below about a thousand kilometres, where the
 linearised dynamics are an excellent approximation of the true ones. For
 linear dynamics and a quadratic cost, LQR is the optimal state-feedback
-controller, and its gain is computed exactly rather than learned from noisy
-returns. An RL agent has to rediscover this linear law from samples, through a
+controller for a known state, and its gain is computed exactly rather than
+learned from noisy returns. With our noisy estimates even LQR is not optimal
+(that would be LQG, LQR plus a Kalman filter); that a filterless LQR is still
+not beaten makes the result stronger, not weaker. An RL agent has to rediscover this linear law from samples, through a
 reward that only approximates the fuel--accuracy trade-off, and its small
 imperfections show up as occasional large thrusts. The setting most
 favourable to RL is the strongly nonlinear one, with large offsets near the
@@ -1021,7 +1026,7 @@ Plain LQR, tuned for the CR3BP, does degrade under SRP, and a domain-randomised
 policy is the more robust of the two out of the box. But the classical answer
 to an unmodelled constant force (integral action or a disturbance estimator)
 is decades old and only a few lines of code, and with it the classical
-controllers stay Pareto-optimal. The setting in which we would expect RL to
+controllers stay on the Pareto front of everything we tested. The setting in which we would expect RL to
 gain is one where the missing physics cannot be summarised as a slowly
 varying bias, or where it can only be inferred from a history of
 observations. That calls for a recurrent or history-based policy. A stacked observation
@@ -1065,14 +1070,15 @@ are their \resCkBestStep-step checkpoints, because the selection score weighs
 distance about \resCkWeightRatio\ times less than their reward does
 (Section~\ref{sec:phase8}). Finally, we tuned the RL hyperparameters only lightly; better tuning
 could narrow the gap, but the agents would still have to beat a controller that
-is optimal for the linearised problem.
+is optimal for the linearised problem with a known state (and an LQG baseline,
+which we did not fly, would be stronger still under noise).
 
 % ===========================================================================
 \section{Conclusion}
 
-On station-keeping at the Sun--Earth $L_1$ point, a classical LQR controller
-remains Pareto-optimal on fuel and accuracy against DQN and PPO agents trained
-on identical physics and errors. Most of the initial gap between DQN and LQR
+On station-keeping at the Sun--Earth $L_1$ point, a classical LQR controller,
+even without a state filter, is not beaten on fuel and accuracy by DQN and PPO
+agents trained on identical physics and errors. Most of the initial gap between DQN and LQR
 came from the coarse discrete action set: with a continuous action and a cubic
 thrust map, PPO reaches the right thrust scale and needs
 \cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the same accuracy, against
