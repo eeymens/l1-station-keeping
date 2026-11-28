@@ -20,13 +20,16 @@ Jüri büyük ihtimalle şunu soracak: "Yılda 2 m/s buldun. Bu çok mu, az mı?
 
 | Görev | Yıllık Δv [m/s] | Nereden |
 | --- | --- | --- |
-| SOHO 1996–98 | 2.4 | Roberts (2003): "devir başına ortalama 1.2 m/s, yani yılda 2.4 m/s" |
-| SOHO 2004–11 | 0.36* | Roberts (2011): manevra başına ortalama 0.09 m/s, yılda ~4 manevra |
-| WIND 2008–11 | 0.68* | Roberts (2011): manevra başına ortalama 0.17 m/s, yılda ~4 manevra |
+| SOHO 1996–2000 | 2'nin biraz üstü | Dunham & Roberts (2001), özet: "yılda 2 m/s'nin biraz üstü, yılda ~4 manevra" |
+| SOHO 2003 ortası–2011 | 0.36* | Roberts (2011): manevra başına ortalama 0.09 m/s, yılda ~4 manevra |
+| WIND 2004–11 | 1.12* | Roberts (2011): 2004'ten beri manevra başına ortalama 0.28 m/s; makalenin kendi özeti "ACE ve WIND için yılda ~1.0 m/s" |
+| WIND 2008 ortası–2011 | 0.68* | Roberts (2011): 2008 ortasından beri manevra başına ortalama 0.17 m/s |
 | ACE 2003–11 | 1.0 | Roberts (2011): "yılda yaklaşık bir metre/saniye" |
-| JWST (L2, planlanan) | 2.43* | Dichmann vd. (2014): 10.5 yılda 25.5 m/s |
+| JWST (L2) | 2.43† | Dichmann vd. (2014): "10.5 yılda 25.5 m/s, yani yılda 2.43 m/s" |
 
-\* Bu değerleri **biz hesapladık** (manevra büyüklüğü × yılda 4, ya da toplam ÷ yıl). Makalede yıllık değer olarak doğrudan yazmıyor. Jüriye de böyle söyle, kaynağa olmayan bir şeyi yüklemiş olmayız.
+\* Bu değerleri **biz hesapladık** (manevra büyüklüğü × yılda 4). Makalede yıllık değer olarak doğrudan yazmıyor. Jüriye de böyle söyle, kaynağa olmayan bir şeyi yüklemiş olmayız.
+† Kaynakta doğrudan yazıyor ama bu **muhafazakâr bir bütçe** (Monte Carlo'nun %99'luk değeri), gerçekten harcanmış Δv değil.
+Kasım 2026 denetimi (Ö6): Roberts (2003)'teki "devir başına 1.2 m/s" alıntısı erişilebilir bir kopyada doğrulanamadı, yerine Dunham & Roberts (2001) kondu.
 
 Bizim değerler (k = 1, yani gerçek eksantriklik ve bizim SRP varsayımımız, 20 test seed'i, tutma senaryosu):
 
@@ -39,7 +42,7 @@ Bizim değerler (k = 1, yani gerçek eksantriklik ve bizim SRP varsayımımız, 
 
 ### Nasıl yorumlanır?
 
-**Mertebe tutuyor.** Gerçek görevler yılda 0.36–2.43 m/s harcıyor, bizimkiler 0.40–2.02 m/s. Sayılar aynı aralıkta. Bu, simülatörümüzün ve SRP varsayımımızın gerçekçi olduğunun bağımsız bir kontrolü.
+**Mertebe tutuyor.** Gerçek görevler yılda 0.36–2.43 m/s harcıyor (üst değer JWST'nin bütçesi; uçmuş L1 görevleri 0.36 ile 2'nin biraz üstü arasında), bizimkiler 0.40–2.02 m/s. Sayılar aynı aralıkta. Bu, simülatörümüzün ve SRP varsayımımızın gerçekçi olduğunun bağımsız bir kontrolü.
 
 **Ama bu bir yarış değil.** Görevler aynı değil, jüriye bunu sen söyle, onlar sormadan:
 

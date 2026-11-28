@@ -1234,11 +1234,19 @@ def missions():
         macro(f"ms{tag}LooseDist", f"{float(loose['mean_dist_km']):.0f}")
         macro(f"ms{tag}TightDv", num(f(tight), 2))
         macro(f"ms{tag}TightDist", num(float(tight["mean_dist_km"]), 1))
-    cite = {"Roberts 2003": r"\cite{roberts2003}", "Roberts 2011": r"\cite{roberts2011}",
+    cite = {"Dunham & Roberts 2001": r"\cite{dunham2001}", "Roberts 2011": r"\cite{roberts2011}",
             "Dichmann et al. 2014": r"\cite{dichmann2014}"}
+    # caption footnote: per-burn averages of the derived rows, JWST's budget
+    derived = [r for r in flown if r.get("per_burn_mps")]
+    macro("msDerivedNote", ", ".join(
+        f"{r['name']} {r['years'].replace('-', '--')}: {float(r['per_burn_mps']):.2f}"
+        for r in derived) + "~m/s per burn")
+    macro("msLowerBoundDv", num(min(f(r) for r in flown if "just over" in r["how"]), 1))
     lines = []
     for r in flown:
-        how = "" if r["how"] == "reported" else r"$^{*}$"
+        how = r"$^{*}$" if r.get("per_burn_mps") else (
+            r"$^{+}$" if "just over" in r["how"] else (r"$^{\dagger}$" if "budget" in r["how"]
+                                                       else ""))
         orbit = r["orbit"].replace("A_y ~", r"$A_y \sim$").replace(",000", r"\,000")
         lines.append(rf"{r['name']}, {r['years'].replace('-', '--')} & {cite[r['reference']]} & "
                      rf"{f(r):.2f}{how} & {orbit} \\")

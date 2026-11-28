@@ -189,15 +189,16 @@ Turkish notes: [`docs/faz8_notlar.md`](docs/faz8_notlar.md). Raw results: `exper
 
 | | Δv per year [m/s] | |
 | --- | --- | --- |
-| SOHO 1996–98 / 2004–11 | 2.4 / 0.36* | Roberts 2003, 2011 |
-| WIND 2008–11 | 0.68* | Roberts 2011 |
+| SOHO 1996–2000 | just over 2 | Dunham & Roberts 2001 |
+| SOHO mid-2003–2011 | 0.36* | Roberts 2011 |
+| WIND 2004–11 / mid-2008–11 | 1.12* / 0.68* (Roberts: ~1.0 a year for ACE and WIND) | Roberts 2011 |
 | ACE 2003–11 | 1.0 | Roberts 2011 |
-| JWST (L2, planned) | 2.43* | Dichmann et al. 2014 |
+| JWST (L2) | 2.43† | Dichmann et al. 2014 |
 | This work: cheapest classical (drifts ~220 km towards the SRP-shifted equilibrium) | 0.40 | |
 | This work: cheapest classical within 10 km | 1.85 | |
 | This work: DR-PPO / RES-PPO / LSTM-PPO | 2.02 / 1.87 / 1.90 | |
 
-\* derived from the reported average burn size × 4 burns a year, or 25.5 m/s over 10.5 years (JWST). Holding L1 within 10 km costs more than a halo orbit mainly because the controller has to cancel the SRP push that a halo orbit absorbs into its shape.
+\* derived from the reported average burn size (SOHO 0.09, WIND 0.28 since 2004 and 0.17 since mid-2008 m/s per burn) × 4 burns a year. † stated directly in the source, but a conservative pre-launch budget (99th-percentile Monte Carlo), not Δv actually spent. Sources re-checked in Nov 2026 (audit Ö6); Roberts (2003)'s "1.2 m/s per revolution" for SOHO could not be verified and was replaced. Holding L1 within 10 km costs more than a halo orbit mainly because the controller has to cancel the SRP push that a halo orbit absorbs into its shape.
 
 ![Flown missions vs this work](figures/mission_benchmark.png)
 

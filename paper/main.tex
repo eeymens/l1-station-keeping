@@ -912,7 +912,9 @@ amplitudes of $10^5$~km and about four impulsive burns a year
 \cite{roberts2011}, while our controllers hold the point itself with a small
 daily thrust in a planar model. What the comparison can show is the order of
 magnitude, and it agrees. The flown missions spend
-\msFlownMin--\msFlownMax~m/s per year. Our cheapest classical design spends
+\msFlownMin--\msFlownMax~m/s per year; the upper value is JWST's conservative
+pre-launch budget \cite{dichmann2014}, while the flown $L_1$ missions spent
+from \msFlownMin\ to just over \msLowerBoundDv~m/s \cite{dunham2001,roberts2011}. Our cheapest classical design spends
 \msLooseDv~m/s while drifting a mean \msLooseDist~km towards the SRP-shifted
 equilibrium; staying within 10~km of $L_1$ costs \msTightDv~m/s, most of it to
 cancel the SRP push that a real halo orbit simply absorbs into its shape. The
@@ -930,9 +932,11 @@ in our model, is cheap compared with burns months apart.
 \begin{table}[t]
 \centering
 \caption{Yearly station-keeping $\dv$ of flown missions and of this work at
-$k = 1$, without and with the Moon (holding, test seeds). $^{*}$Derived: average burn size $\times$ four
-burns a year (SOHO 0.09, WIND 0.17~m/s per burn), or the planned 25.5~m/s over
-10.5 years (JWST). Different tasks: compare orders of magnitude only.}
+$k = 1$, without and with the Moon (holding, test seeds). $^{*}$Derived: average
+burn size $\times$ four burns a year (\msDerivedNote; Roberts reports about
+1~m/s per year for ACE and WIND). $^{+}$Reported as ``just over'' this value.
+$^{\dagger}$Conservative pre-launch budget, not $\dv$ actually spent.
+Different tasks: compare orders of magnitude only.}
 \label{tab:missions}
 \small
 \input{generated/tab_missions}
