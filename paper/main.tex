@@ -308,8 +308,13 @@ with $r_\text{ref} = 1000$~km, $v_\text{ref} = 1$~m/s and $u_\text{ref} =
 10^{-6}$~m/s$^2$, and vary the single fuel weight $\rho$: a larger $\rho$ means
 less thrust and looser tracking. The controller is $\mathbf{u}_k = -K
 \hat{\mathbf{x}}_k$, applied directly to the noisy estimate $\hat{\mathbf{x}}_k$
-without a filter. As a reference we use $\rho = 3$, the cheapest recovery in an
-initial sweep.
+without a filter. As the reference design for the nominal problem
+(Sections~\ref{sec:lqrsweep}--\ref{sec:robust}) we use
+$\rho = 3$, the cheapest recovery in an initial sweep of the nominal problem.
+From Section~\ref{sec:mismatch} on, the single-design reference rows use
+$\rho = 1$ (plain Bryson's rule, the controllers' default), because $\rho = 3$
+was tuned to the nominal problem and the mismatch comparisons rest on full
+sweeps over $\rho$ and $r_\text{ref}$, not on one design.
 
 \subsection{Disturbance-aware classical controllers}
 \label{sec:lqi}
@@ -362,16 +367,16 @@ The reward per day is
 r_k = 1 - w_\text{pos}\log_{10}\!\left(1 + \frac{d_k}{1~\text{km}}\right)
 - w_\text{fuel}\,\frac{\dv_k}{1~\text{m/s}} - 100\cdot\mathbb{1}[\text{lost}],
 \end{equation}
-with $d_k$ the distance from $L_1$, $w_\text{pos} = \wPos$ and $w_\text{fuel} =
-\wFuel$. Training episodes start at a random offset of up to 1000~km with a
+with $d_k$ the distance from $L_1$, $w_\text{pos} = \wPos$ (every agent except
+DQN run~1, which used \dqnOneWPos) and $w_\text{fuel} = \wFuel$. Training episodes start at a random offset of up to 1000~km with a
 small random velocity, so both holding and recovery are learned.
 
 \paragraph{DQN (discrete thrust).}
 DQN \cite{mnih2015} chooses each day one of 25 actions: coast, or thrust in one
 of 8 directions at $10^{-8}$, $10^{-7}$ or $10^{-6}$~m/s$^2$. We trained two
 runs of \dqnSteps\ steps; run~2 uses a lower learning rate, slower target
-updates and a stronger distance penalty after run~1 became unstable late in
-training.
+updates and a stronger distance penalty ($w_\text{pos} = \dqnTwoWPos$ instead of
+\dqnOneWPos) after run~1 became unstable late in training.
 
 \paragraph{PPO (continuous thrust).}
 PPO \cite{schulman2017} outputs a two-dimensional action $\mathbf{a}$ with
@@ -432,6 +437,7 @@ $\gamma$ & 0.99 & $\gamma$ & 0.99 \\
 \section{Results}
 
 \subsection{The LQR fuel--accuracy trade-off}
+\label{sec:lqrsweep}
 
 Sweeping $\rho$ over \rhoDecades\ orders of magnitude (Fig.~\ref{fig:pareto})
 shows the trade-off the agents must beat. While holding, LQR spends
@@ -540,6 +546,7 @@ improved the selection score again; with the linear map the best checkpoints
 came late (\linBestMin--\linBestMax\ steps).
 
 \subsection{Robustness outside the training conditions}
+\label{sec:robust}
 
 All controllers were trained or tuned with the nominal error model and offsets
 of at most 1000~km. We pushed them beyond this on the test seeds

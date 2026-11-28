@@ -505,6 +505,9 @@ def hyperparameters():
     macro("dqnSteps", f"{dqn['train']['steps'] / 1e6:.0f}M")
     macro("ppoEnvs", str(ppo["train"]["n_envs"]))
     macro("wPos", str(ppo["train"]["w_pos"]))
+    macro("dqnTwoWPos", str(dqn["train"]["w_pos"]))
+    macro("dqnOneWPos", str(json.loads((ROOT / "models" / "dqn_l1.json").read_text())
+                            ["train"]["w_pos"]))
     macro("wFuel", f"{ppo['train']['w_fuel']:g}")
 
 
