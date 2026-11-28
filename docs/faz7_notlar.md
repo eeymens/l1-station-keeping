@@ -180,7 +180,7 @@ Her k ve her senaryo için (tutma: L1'den başla, toparlanma: 1000 km'den başla
 
 ## 8. Jürinin sorabileceği sorular
 
-- **"Neden Ay'ı eklemedin?"** Modelimizde ikinci cisim yalnızca Dünya. Ay ve gezegenlerin etkisi şimdilik sadece gürültü modelindeki küçük rastgele "unmodelled force" ile temsil ediliyor. Faz 7 bilinçli olarak en büyük iki sistematik model hatasıyla sınırlı tutuldu. Ay'ı ve tam efemeris modelini (JPL DE) eklemek gelecek çalışma. Bunu sınırlama olarak açıkça söyle.
+- **"Neden Ay'ı eklemedin?"** Faz 7'de eklenmedi: Faz 7 bilinçli olarak en büyük iki sistematik model hatasıyla (eksantriklik, SRP) sınırlı tutuldu. **Ay Faz 9'da eklendi** (bkz. [`faz9_notlar.md`](faz9_notlar.md)): ikinci cisim Dünya ve Ay'a bölünüyor, Ay'ın L1'deki çekimi sabit bir kısım (SRP'nin 1.9 katı) artı ~14.8 günlük salınım. Gezegenler ve tam efemeris modeli (JPL DE) hâlâ yok, bunu sınırlama olarak söyle. Not: μ yalnızca Dünya kütlesiyle hesaplanıyor; Dünya–Ay kütle merkezi kullanılsa L1 ~6.070 km kayardı, sonuçlara etkisi ihmal edilebilir (denetim Ö4).
 - **"Gerçek görevler SRP'yi nasıl ele alıyor?"** Referans yörüngeyi SRP'li modelde tasarlıyorlar. Bizim Bias-LQR'nin yaptığı şey de bunun basit bir versiyonu: kaymış denge noktasını referans almak.
 - **"LQI neden Bias-LQR'den pahalı?"** LQI tanım gereği L1'i tam tutuyor, bu yüzden SRP'nin tamamını yakıtla karşılamak zorunda. Bias-LQR ise yerçekiminin yardım ettiği kaymış noktaya kayabiliyor.
 - **"DR-PPO neden SRP'yi kestiremiyor?"** Hafızası yok. Bkz. bölüm 4. Bu dürüst bir sınırlama.

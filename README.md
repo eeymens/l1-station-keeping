@@ -335,16 +335,19 @@ src/cr3bp/
   control/
     station_keeping.py   simulator: daily thrust, navigation/thrust errors, delta-v log
     lqr.py               ZOH discretisation, discrete Riccati, LQR controller
-    lqi.py               phase 7: LQI and Kalman bias-estimating LQR
-  perturbations.py       phase 7: elliptic Earth orbit (pulsating coords) + solar radiation pressure
-  envs/l1_env.py         gymnasium environment (discrete or continuous thrust)
+    lqi.py               phase 7: LQI and Kalman bias-estimating LQR (Bias-LQR)
+    harmonic.py          phase 9: Harmonic-LQR (internal model of the Moon's frequencies)
+    riccati.py           Kalman-filter Riccati solve ("balanced" default, "legacy" for the RES bases)
+  perturbations.py       phase 7: elliptic Earth orbit (pulsating coords) + solar radiation pressure;
+                         phase 9: the Moon
+  envs/l1_env.py         gymnasium environment (discrete or continuous thrust, history, residual base)
   evaluation.py          common test protocol: same scenarios and seeds for every controller
   training.py            shared RL pieces: evaluation callback, model config, load_policy
 models/            trained agents (best checkpoint of each run) + .json with env settings
-experiments/       raw CSV results
-scripts/           one script per figure
+experiments/       raw CSV/JSON results
+scripts/           one script per figure or check (01-24, see the Makefile)
 tests/             pytest suite
-docs/              explanatory notes (phases 7 and 8, in Turkish)
+docs/              explanatory notes (phases 7, 8 and 9, in Turkish)
 figures/           generated plots
 paper/             manuscript (main.tex, references.bib, generated/ numbers and tables)
 Makefile           install, test, reproduce, paper, train
