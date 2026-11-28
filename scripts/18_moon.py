@@ -1,11 +1,12 @@
-"""Phase 9: the Moon, a disturbance that is not a slowly varying bias.
+"""Phase 9: the Moon, a disturbance that is not only a slowly varying bias.
 
 Phases 7-8 found that under solar radiation pressure (SRP) the classical side
 stays on the Pareto frontier, because a Kalman bias estimator captures an
 almost constant force. The paper's discussion argued that RL could gain where
 the missing physics "cannot be summarised as a slowly varying bias". The Moon
-is such a case: near L1 its tidal pull (~1e-7 m/s^2, peaks ~6e-7) oscillates
-with the synodic month and its overtones (see cr3bp.perturbations).
+is such a case: near L1 its tidal pull has a constant part (1.14e-7 m/s^2,
+1.9x SRP) plus an oscillation with the synodic month and its overtones
+(magnitude 2.9e-7 m/s^2 on average, peaks 6.4e-7; see cr3bp.perturbations).
 
 No controller was designed or trained with the Moon. All of them meet it here
 for the first time:

@@ -136,6 +136,19 @@ Point & Distance from Earth & Unstable eigenvalue $\lambda$ & $e$-folding time \
     macro("lambdaEmbRel", sci(abs(st_e["growth_rate"] / l1[2] - 1), 1))
     macro("qMoon", num(Q_MOON, 4))
 
+    # Audit Ö5: the Moon's tidal pull at L1 over one synodic month
+    from cr3bp.constants import ACCEL_UNIT_MPS2
+    from cr3bp.perturbations import Perturbation, moon_tidal_accel
+    th = np.linspace(0.0, 2 * np.pi, 20000, endpoint=False)
+    acc = np.array([moon_tidal_accel(pts["L1"][0] - earth_x, 0.0, mu, t)
+                    for t in th]) * ACCEL_UNIT_MPS2
+    mag = np.hypot(*acc.T)
+    dc = float(np.hypot(*acc.mean(0)))
+    macro("moonDc", sci(dc, 3))
+    macro("moonDcSrp", num(dc / Perturbation.from_k(1.0).srp_mps2, 1))
+    macro("moonMagMean", sci(mag.mean(), 2))
+    macro("moonPeak", sci(mag.max(), 2))
+
     # Pull of the unstable mode at a given offset: ~ lambda^2 r (dimensional).
     lam_s = l1[2] / (TIME_UNIT_DAYS * 86_400.0)               # 1/s
     for key, r_km in (("Three", 3000.0), ("Five", 5000.0)):

@@ -60,7 +60,7 @@ Residual RL on top of the
 disturbance-estimating LQR also reaches the classical Pareto frontier: on 100 fresh
 seeds and after a dense search of the classical design space, no classical
 design dominates it, although its advantage is at most \peFsMarginMax\,\%.
-The Moon, whose pull near $L_1$ oscillates instead of staying constant, is
+The Moon, whose pull near $L_1$ oscillates on top of a constant part, is
 where learning gains most against simple baselines: PPO trained with it spends
 \kThreeAgnMin--\kThreeAgnMax$\times$ the fuel of classical controllers that do
 not model the Moon. A classical controller that models the Moon's frequency
@@ -193,9 +193,11 @@ lighter than the real ones), placed 384\,400~km apart about the point $(1-\mu, 0
 and turning once per synodic month (29.53 days) in the rotating frame
 (circular, coplanar lunar orbit). The total mass is unchanged, so the Lagrange
 points do not move; what is added is the tidal difference between two bodies
-and one, about $10^{-7}$~m/s$^2$ on average near $L_1$ and up to
-$6\times10^{-7}$~m/s$^2$, mostly at half the synodic period. Unlike SRP it is
-not a slowly varying bias. It enters \eqref{eq:er3bp} like the thrust, through
+and one. At $L_1$ it has a constant part (its mean over a synodic month) of
+$\moonDc$~m/s$^2$, pointing away from the Sun like SRP and \moonDcSrp\ times as
+large, plus an oscillation mostly at half the synodic period; its magnitude
+averages $\moonMagMean$~m/s$^2$ and peaks at $\moonPeak$~m/s$^2$. Unlike SRP it
+is therefore not only a slowly varying bias. It enters \eqref{eq:er3bp} like the thrust, through
 $g$. An inertial integration with the Earth and the Moon as separate bodies
 agrees to better than 1~m after 30 days, for $e = 0$ and $e = \eEarth$.
 
@@ -789,13 +791,14 @@ dominated in \lsAcqDom\ of \lsAcqOf\ cases, like every agent before it. As for
 RES-PPO, reaching the frontier is not moving it: LSTM-PPO learned to do what
 the Kalman filter does, not something better.
 
-\subsection{The Moon: a disturbance that is not a bias}
+\subsection{The Moon: a disturbance that is not only a bias}
 \label{sec:moon}
 
 Under SRP the classical side stayed on the frontier because a constant-force
 estimator captures an almost constant push. The Moon (Section~\ref{sec:mismatch-model})
-is different: near $L_1$ its tidal pull oscillates with half the synodic
-period and is larger than SRP. We fly two conditions, the CR3BP plus the Moon
+is different: near $L_1$ its tidal pull adds a constant part
+\moonDcSrp\ times SRP and, on top of it, an oscillation with mostly half the
+synodic period that a constant-force estimator cannot follow. We fly two conditions, the CR3BP plus the Moon
 (``Moon'') and $k = 1$ plus the Moon, on the test seeds. No controller of
 Sections~\ref{sec:mismatch}--\ref{sec:phase8} was designed or trained with
 the Moon. The classical side is swept as before (\moDesigns\ designs over

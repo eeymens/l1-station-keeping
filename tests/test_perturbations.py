@@ -297,3 +297,21 @@ def test_moon_matches_inertial_integration(e):
     X_puls = _pulsating_to_inertial(f, s, e)
     assert np.linalg.norm(X_puls[:2] - sol.y[:2, -1]) * AU_KM < 1e-3        # < 1 m
     assert np.linalg.norm(X_puls[2:] - sol.y[2:, -1]) / MPS < 1e-8          # < 10 nm/s
+
+
+def test_moon_force_statistics_at_l1():
+    """Audit Ö5: the Moon's pull at L1 has a sizeable constant part (1.14e-7 m/s^2,
+    1.9x SRP, same direction) on top of the oscillation (mean |a| 2.9e-7, peak 6.4e-7)."""
+    from cr3bp import MU_SUN_EARTH, lagrange_points
+    from cr3bp.constants import ACCEL_UNIT_MPS2
+    from cr3bp.perturbations import Perturbation, moon_tidal_accel
+    x = lagrange_points(MU_SUN_EARTH)["L1"][0] - (1 - MU_SUN_EARTH)
+    th = np.linspace(0, 2 * np.pi, 4000, endpoint=False)
+    a = np.array([moon_tidal_accel(x, 0.0, MU_SUN_EARTH, t) for t in th]) * ACCEL_UNIT_MPS2
+    dc = a.mean(0)
+    mag = np.hypot(*a.T)
+    srp = Perturbation.from_k(1.0).srp_mps2
+    assert np.isclose(dc[0], 1.14e-7, rtol=0.01) and abs(dc[1]) < 1e-12
+    assert 1.85 < dc[0] / srp < 1.95                 # SRP also pushes along +x
+    assert np.isclose(mag.mean(), 2.9e-7, rtol=0.02)
+    assert np.isclose(mag.max(), 6.4e-7, rtol=0.02)
