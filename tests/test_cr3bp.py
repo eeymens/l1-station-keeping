@@ -71,3 +71,17 @@ def test_control_input_adds_acceleration():
     s = np.r_[lagrange_points(MU)["L1"], 0, 0, 0]
     u = np.array([1e-3, -2e-3, 5e-4])
     assert np.allclose(rhs(0.0, s, MU, u)[3:] - rhs(0.0, s, MU)[3:], u)
+
+
+def test_earth_moon_mass_ratio_effect_is_small():
+    """Audit Ö4: mu uses the Earth's mass alone. With the Moon's mass added to
+    the second body, L1 moves ~6,070 km and the unstable mode barely changes."""
+    from cr3bp.constants import MU_SUN_EARTH_MOON
+    assert np.isclose(MU_SUN_EARTH_MOON, 3.0403e-6, rtol=1e-4)
+    out = {}
+    for mu in (MU_SUN_EARTH, MU_SUN_EARTH_MOON):
+        l1 = lagrange_points(mu)["L1"]
+        out[mu] = ((1 - mu - l1[0]) * AU_KM, stability(l1, mu)["growth_rate"])
+    (d0, lam0), (d1, lam1) = out[MU_SUN_EARTH], out[MU_SUN_EARTH_MOON]
+    assert 6000 < d1 - d0 < 6150
+    assert abs(lam1 / lam0 - 1) < 1e-4

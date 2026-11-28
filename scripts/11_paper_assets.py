@@ -125,6 +125,17 @@ Point & Distance from Earth & Unstable eigenvalue $\lambda$ & $e$-folding time \
 \bottomrule
 \end{tabular}""")
 
+    # Audit Ö4: mu uses the Earth's mass alone; the Earth-Moon barycentre value
+    from cr3bp.constants import MU_SUN_EARTH_MOON
+    from cr3bp.perturbations import Q_MOON
+    pe = lagrange_points(MU_SUN_EARTH_MOON)["L1"]
+    st_e = stability(pe, MU_SUN_EARTH_MOON)
+    macro("muSEM", sci(MU_SUN_EARTH_MOON, 5))
+    macro("lOneShiftEmbKm", f"{(1 - MU_SUN_EARTH_MOON - pe[0]) * AU_KM - l1[1]:,.0f}"
+          .replace(",", "{,}"))
+    macro("lambdaEmbRel", sci(abs(st_e["growth_rate"] / l1[2] - 1), 1))
+    macro("qMoon", num(Q_MOON, 4))
+
     # Pull of the unstable mode at a given offset: ~ lambda^2 r (dimensional).
     lam_s = l1[2] / (TIME_UNIT_DAYS * 86_400.0)               # 1/s
     for key, r_km in (("Three", 3000.0), ("Five", 5000.0)):

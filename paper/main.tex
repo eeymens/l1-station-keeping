@@ -120,7 +120,8 @@ Our contributions are:
 
 We use the standard nondimensional units: the Sun--Earth distance is 1, the
 total mass is 1 and the Earth's orbital period is $2\pi$, so one time unit is
-\tuDays~days. The mass ratio is $\mu = m_E/(m_S + m_E) = \muSE$. In the frame
+\tuDays~days. The mass ratio is $\mu = m_E/(m_S + m_E) = \muSE$, with the
+Earth's mass alone (see the end of Section~\ref{sec:mismatch-model}). In the frame
 rotating with the Earth, with the Sun at $(-\mu, 0)$ and the Earth at
 $(1-\mu, 0)$, the planar equations of motion with a control acceleration
 $\mathbf{u} = (u_x, u_y)$ are
@@ -180,10 +181,15 @@ navigation and thrust errors stay identical across controllers and across $k$.
 A brute-force integration in an inertial frame, with the Sun and the Earth on
 Kepler ellipses, agrees with \eqref{eq:er3bp} to better than 1~m after 30 days.
 
-\paragraph{The Moon.} The second body of \eqref{eq:cr3bp} stands for the Earth
-and the Moon as one point mass. Section~\ref{sec:moon} splits it into the two
-bodies, $(1-q)\mu$ and $q\mu$ with $q = M_\text{Moon}/(M_\text{Earth} +
-M_\text{Moon}) = 0.0122$, placed 384\,400~km apart about the point $(1-\mu, 0)$
+\paragraph{The Moon.} The second body of \eqref{eq:cr3bp} has the Earth's mass
+only. The usual Sun--Earth model puts the Earth--Moon barycentre there with
+both masses, $\mu = \muSEM$; with that value $L_1$ would lie \lOneShiftEmbKm~km
+farther from the second body and $\lambda$ would change by a relative
+$\lambdaEmbRel$, which is negligible for the comparisons here, so we keep the
+Earth-only value throughout. Section~\ref{sec:moon} splits the second body into
+two, $(1-q)\mu$ and $q\mu$ with $q = M_\text{Moon}/(M_\text{Earth} +
+M_\text{Moon}) = \qMoon$ (so the simulated Earth and Moon are both 1.2\,\%
+lighter than the real ones), placed 384\,400~km apart about the point $(1-\mu, 0)$
 and turning once per synodic month (29.53 days) in the rotating frame
 (circular, coplanar lunar orbit). The total mass is unchanged, so the Lagrange
 points do not move; what is added is the tidal difference between two bodies
