@@ -180,7 +180,7 @@ def test_stateful_controllers_reset_between_episodes():
 
 
 def test_domain_randomised_env_draws_new_physics_each_episode():
-    pytest.importorskip("gymnasium")
+    pytest.importorskip("gymnasium", reason="the 'rl' extra (gymnasium) is not installed")
     from cr3bp.envs import L1StationKeepingEnv
     env = L1StationKeepingEnv(action_type="continuous", dr_k_max=4.0)
     seen = set()
@@ -194,7 +194,7 @@ def test_domain_randomised_env_draws_new_physics_each_episode():
 
 
 def test_nominal_env_is_unchanged():
-    pytest.importorskip("gymnasium")
+    pytest.importorskip("gymnasium", reason="the 'rl' extra (gymnasium) is not installed")
     from cr3bp.envs import L1StationKeepingEnv
     env = L1StationKeepingEnv(action_type="continuous")
     env.reset(seed=0)

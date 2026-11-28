@@ -189,7 +189,7 @@ def test_legacy_riccati_residual_is_large(cls_name, tol):
 
 def test_residual_agents_keep_the_legacy_base():
     """RES-PPO / RES-PPO-M were trained on a legacy-solved base: it must not change."""
-    pytest.importorskip("gymnasium")
+    pytest.importorskip("gymnasium", reason="the 'rl' extra (gymnasium) is not installed")
     from cr3bp.envs.l1_env import L1StationKeepingEnv, ObsBuilder
     for base in ("bias", "harmonic"):
         env = L1StationKeepingEnv(action_type="continuous",

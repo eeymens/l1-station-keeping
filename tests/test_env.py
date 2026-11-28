@@ -9,7 +9,7 @@ from cr3bp import MU_SUN_EARTH, lagrange_points
 from cr3bp.control import KM, MPS2, NoiseModel, StationKeepingSim, planar_rhs, run_episode
 from cr3bp.control.station_keeping import _rk4_planar
 
-gym = pytest.importorskip("gymnasium")
+gym = pytest.importorskip("gymnasium", reason="the 'rl' extra (gymnasium) is not installed")
 from gymnasium.utils.env_checker import check_env  # noqa: E402
 
 from cr3bp.envs import THRUST_LEVELS_MPS2, L1StationKeepingEnv, PolicyController  # noqa: E402
@@ -112,7 +112,8 @@ def test_evaluation_reports_tracking_error():
 
 
 def test_saved_policy_round_trip(tmp_path):
-    pytest.importorskip("stable_baselines3")
+    pytest.importorskip("stable_baselines3",
+                        reason="the 'rl' extra (stable-baselines3) is not installed")
     from stable_baselines3 import PPO
     from cr3bp.training import load_policy, save_config
 
@@ -182,7 +183,7 @@ def test_residual_zero_action_is_the_bias_lqr():
 
 # ------------------------------------------------------------ phase 9
 def _lstm_policy(tmp_path):
-    pytest.importorskip("sb3_contrib")
+    pytest.importorskip("sb3_contrib", reason="the 'rl' extra (sb3-contrib) is not installed")
     from sb3_contrib import RecurrentPPO
     from cr3bp.training import load_policy, save_config
 

@@ -22,7 +22,7 @@ install:
 	$(PYTHON) -m pip install -e ".[dev,rl]"
 
 test:
-	$(PYTHON) -m pytest -q
+	L1_REQUIRE_RL=1 $(PYTHON) -m pytest -q
 
 reproduce: test figures lqr evaluate mismatch phase8 phase9 missions k3 paper-assets
 

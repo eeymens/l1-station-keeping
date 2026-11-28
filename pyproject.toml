@@ -21,4 +21,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-rs"                      # always list skipped tests and why
 pythonpath = ["src"]
