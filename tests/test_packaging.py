@@ -1,0 +1,42 @@
+"""The locked environment must be able to load every committed model (audit Ö9)."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _name(req):
+    return re.split(r"[<>=!~\[; ]", req.strip(), maxsplit=1)[0].lower().replace("_", "-")
+
+
+def test_lock_file_pins_every_declared_dependency():
+    """requirements-lock.txt lacked sb3-contrib, so the LSTM models could not be
+    loaded from a locked install. Every dependency and extra must be pinned."""
+    meta = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    declared = {_name(r) for r in meta["dependencies"]}
+    for extra in meta["optional-dependencies"].values():
+        declared |= {_name(r) for r in extra}
+    pinned = {}
+    for line in (ROOT / "requirements-lock.txt").read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            name, _, version = line.partition("==")
+            pinned[_name(name)] = version
+    missing = sorted(declared - set(pinned))
+    assert not missing, f"not pinned in requirements-lock.txt: {missing}"
+    assert all(pinned[n] for n in declared), "every pin needs an exact version"
+
+
+def test_committed_lstm_models_load():
+    """The five LSTM-PPO models need sb3-contrib (RecurrentPPO)."""
+    pytest.importorskip("sb3_contrib", reason="the 'rl' extra (sb3-contrib) is not installed")
+    from cr3bp.training import load_policy
+    for s in range(5):
+        if not (ROOT / "models" / f"ppo_lstm_s{s}.zip").exists():
+            pytest.skip("models/ppo_lstm_s*.zip not present")
+        _, policy = load_policy(ROOT / "models", f"ppo_lstm_s{s}")[:2]
+        assert callable(policy)
