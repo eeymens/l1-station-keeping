@@ -92,6 +92,37 @@ _spec.loader.exec_module(_seed_study)
 left_branch, lqr_dv_at = _seed_study.left_branch, _seed_study.lqr_dv_at
 
 
+def _classical_one(job):
+    r_ref, k, fam, rho = job
+    summ = summarize(evaluate(CLASSICAL[fam](rho=rho, r_ref_km=r_ref), seeds=TEST_SEEDS,
+                              perturbation_k=k))
+    return [{"k": k, "family": fam, "r_ref_km": r_ref, "rho": rho, "scenario": scen,
+             **{key: m[key] for key in METRICS}} for scen, m in summ.items()]
+
+
+def refresh_classical(rows, families, workers=2):
+    """Re-fly the designs of `families` in `rows` (read from the CSV) in place.
+
+    Used after the filter Riccati solve of Bias-LQR changed ("legacy" ->
+    "balanced"): LQR and LQI have no filter and are unchanged, so only the
+    Bias-LQR rows are flown again. Row order and design grid are kept.
+    """
+    from multiprocessing import Pool
+    jobs = sorted({(r["r_ref_km"], r["k"], r["family"], r["rho"]) for r in rows
+                   if r["family"] in families})
+    print(f"Refreshing {len(jobs)} designs of {families} on {workers} workers", flush=True)
+    with Pool(workers) as pool:
+        new = {}
+        for out in pool.imap(_classical_one, jobs, chunksize=4):
+            for r in out:
+                new[(r["r_ref_km"], r["k"], r["family"], r["rho"], r["scenario"])] = r
+    for i, r in enumerate(rows):
+        key = (r["r_ref_km"], r["k"], r["family"], r["rho"], r["scenario"])
+        if key in new:
+            rows[i] = new[key]
+    return rows
+
+
 def run_classical(designs):
     rows = []
     for r_ref, rhos in designs.items():
@@ -163,12 +194,19 @@ def main():
                     help="read experiments/model_mismatch_classical.csv instead of sweeping")
     ap.add_argument("--classical-only", action="store_true",
                     help="run and save the classical sweeps, then stop")
+    ap.add_argument("--refresh", default="",
+                    help="with --reuse-classical: comma-separated families to fly again "
+                         "(e.g. Bias-LQR after the Riccati change)")
     args = ap.parse_args()
     exp = ROOT / "experiments"
     cpath = exp / "model_mismatch_classical.csv"
 
     # ------------------------------------------------------------ classical sweeps
     classical = read_csv(cpath) if args.reuse_classical and cpath.exists() else []
+    if classical and args.refresh:
+        classical = refresh_classical(classical, set(args.refresh.split(",")))
+        write_csv(cpath, classical)
+        classical = read_csv(cpath)
     done = {c["r_ref_km"] for c in classical}
     todo = {r: rhos for r, rhos in DESIGNS.items() if r not in done}
     if todo:

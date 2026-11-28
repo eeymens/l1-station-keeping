@@ -24,12 +24,12 @@ unstable eigenvalues of the symplectic pencil: it raises ``ValueError``
 Two methods are offered:
 
 ``"legacy"``
-    `solve_discrete_are` on the raw problem, exactly as phases 7-9 did. Every
-    committed result (and the base controller of the RES-PPO / RES-PPO-M
-    models) uses it, so it stays the default and reproduces them bit for bit.
-    Where it fails it now raises `RiccatiError` instead of a bare ValueError.
-    Note: even where it returns, its DARE residual is not small (see
-    `dare_residual`).
+    `solve_discrete_are` on the raw problem, exactly as phases 7-9 did. Even
+    where it returns, its DARE residual is not small (`dare_residual`: ~4e-3
+    relative for Bias-LQR, ~0.2 for Harmonic-LQR at the default bias_walk).
+    The RES-PPO and RES-PPO-M agents were trained on top of a legacy-solved
+    base, so their base keeps it (`cr3bp.envs.l1_env`). Where it fails it
+    raises `RiccatiError` instead of a bare ValueError.
 ``"balanced"``
     The same equation solved after a diagonal change of variables
     x = T x_s that makes every state O(1) (T = ``scale``); P = T P_s T'. This

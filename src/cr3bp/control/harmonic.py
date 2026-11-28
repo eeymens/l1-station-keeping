@@ -56,14 +56,15 @@ class HarmonicLQRController(LQRController):
         oscillator's components (lets the estimate adapt).
     riccati : {"legacy", "balanced"}
         How the filter's Riccati equation is solved (see `cr3bp.control.riccati`).
-        "legacy" (default) reproduces every committed result but cannot solve
-        bias_walk_mps2 <= 1e-10; "balanced" solves the same equation in scaled
-        coordinates, accurately, for any bias_walk_mps2 down to 1e-11. A design
-        that cannot be solved raises `RiccatiError`.
+        "balanced" (default) solves the equation in scaled coordinates,
+        accurately, for any bias_walk_mps2 down to 1e-11; "legacy" is the
+        phase 9 solve (DARE residual ~0.2 relative at the default bias_walk,
+        fails for bias_walk_mps2 <= 1e-10), kept because the RES-PPO-M agents
+        were trained on it. A design that cannot be solved raises `RiccatiError`.
     """
 
     def __init__(self, harmonics=(1, 2, 3), noise=None, bias_walk_mps2=2e-10,
-                 riccati="legacy", **kwargs):
+                 riccati="balanced", **kwargs):
         super().__init__(**kwargs)
         noise = NoiseModel() if noise is None else noise
         n, m = self.Bd.shape

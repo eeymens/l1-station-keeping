@@ -175,7 +175,8 @@ def test_residual_zero_action_is_the_bias_lqr():
     env = L1StationKeepingEnv(action_type="continuous", residual={"rho": 1.0})
     ctrl = PolicyController(env, lambda f: np.zeros(2))
     a = run_episode(StationKeepingSim(seed=4), ctrl, days=100)
-    b = run_episode(StationKeepingSim(seed=4), BiasLQRController(rho=1.0, u_max_mps2=1e-6), days=100)
+    b = run_episode(StationKeepingSim(seed=4), BiasLQRController(rho=1.0, u_max_mps2=1e-6,
+                                                                riccati="legacy"), days=100)
     assert np.allclose(a["dist_km"], b["dist_km"], rtol=1e-12)
 
 
@@ -246,5 +247,6 @@ def test_residual_zero_action_is_the_harmonic_lqr():
     p = perturbation_for(1.0, 4, moon=1.0)
     a = run_episode(StationKeepingSim(seed=4, perturbation=p), ctrl, days=100)
     b = run_episode(StationKeepingSim(seed=4, perturbation=perturbation_for(1.0, 4, moon=1.0)),
-                    HarmonicLQRController(rho=1.0, u_max_mps2=1e-6), days=100)
+                    HarmonicLQRController(rho=1.0, u_max_mps2=1e-6, riccati="legacy"),
+                    days=100)
     assert np.allclose(a["dist_km"], b["dist_km"], rtol=1e-12)

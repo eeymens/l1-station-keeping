@@ -89,6 +89,10 @@ class ObsBuilder:
         if env.residual is not None:                 # phase 8 (Bias-LQR) / 9 (Harmonic-LQR)
             kw = dict(env.residual)
             harmonic = kw.pop("base", "bias") == "harmonic"
+            # the RES-PPO / RES-PPO-M agents were trained on a base whose filter
+            # Riccati equation was solved the "legacy" way; keep it unless the
+            # environment explicitly asks for another solve
+            kw.setdefault("riccati", "legacy")
             self.base = (HarmonicLQRController if harmonic else BiasLQRController)(**kw)
         self.n_act = int(np.prod(env.action_space.shape)) if env.action_type == "continuous" else 1
         self.reset()

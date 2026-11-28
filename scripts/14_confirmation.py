@@ -99,6 +99,18 @@ def main():
         for (k, fam, r, rho), (dv, d, ok) in designs.items():
             w.writerow([k, fam, r, rho, ok.mean(), dv.mean(), d.mean()])
 
+    # per-seed results, so later checks (scripts/22) can bootstrap against them
+    import gzip
+    import io
+    with io.TextIOWrapper(gzip.GzipFile(ROOT / "experiments" / "confirmation_perseed.csv.gz",
+                                        "wb", mtime=0), newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["k", "family", "r_ref_km", "rho", "seed", "survived", "dv_mps",
+                    "mean_dist_km"])
+        for (k, fam, r, rho), (dv, d, ok) in designs.items():
+            for s, a, b, c in zip(SEEDS, ok, dv, d):
+                w.writerow([k, fam, r, rho, s, int(a), repr(float(b)), repr(float(c))])
+
     rng = np.random.default_rng(0)
     out = []
     for k in KS:

@@ -132,6 +132,10 @@ def compare(m, pts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reuse-classical", action="store_true")
+    ap.add_argument("--refresh", default="",
+                    help="with --reuse-classical: comma-separated families to fly again "
+                         "(Bias-LQR,Harmonic-LQR after the Riccati change; LQR and LQI have "
+                         "no filter and are unchanged)")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--rl", default=",".join(RL), help="comma-separated RL families")
     args = ap.parse_args()
@@ -139,6 +143,22 @@ def main():
 
     if args.reuse_classical and cpath.exists():
         classical = read_classical(cpath)
+        fams = set(filter(None, args.refresh.split(",")))
+        if fams:
+            jobs = list(dict.fromkeys((p["condition"], p["family"], p["r_ref_km"], p["rho"])
+                                      for p in classical if p["family"] in fams))
+            print(f"Refreshing {len(jobs)} design x condition runs of {sorted(fams)}",
+                  flush=True)
+            new = {}
+            with Pool(args.workers) as pool:
+                for out in pool.imap(_classical_job, jobs, chunksize=4):
+                    for r in out:
+                        new[(r["condition"], r["family"], r["r_ref_km"], r["rho"],
+                             r["scenario"])] = r
+            classical = [new.get((p["condition"], p["family"], p["r_ref_km"], p["rho"],
+                                  p["scenario"]), p) for p in classical]
+            mm.write_csv(cpath, classical)
+            classical = read_classical(cpath)
     else:
         jobs = [(c, fam, r_ref, float(rho)) for c in CONDITIONS for fam in CLASSICAL
                 for r_ref, rhos in mm.DESIGNS.items() for rho in rhos]
