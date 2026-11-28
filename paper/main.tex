@@ -79,7 +79,7 @@ The collinear Lagrange points $L_1$ and $L_2$ of the Sun--Earth system are
 attractive places for observatories: SOHO watches the Sun from $L_1$, and JWST
 observes from near $L_2$. Both points are equilibria of the circular restricted
 three-body problem (CR3BP), but unstable ones \cite{szebehely1967,koon2011}. A
-spacecraft left exactly at $L_1$ with a 150~m error drifts away by a factor $e$
+spacecraft left exactly at $L_1$ with a \escapeOffsetM~m error drifts away by a factor $e$
 every \efoldDays~days and is more than a million kilometres away within a year
 (Fig.~\ref{fig:escape}). Missions therefore perform \emph{station-keeping}: small,
 regular thruster firings that cancel the unstable motion
@@ -137,8 +137,8 @@ where $r_1$ and $r_2$ are the distances to the Sun and the Earth. With
 $\mathbf{u} = 0$ the Jacobi constant $C = 2\Omega - \dot{x}^2 - \dot{y}^2$ is
 conserved, which we use to validate the integrators. Over ten years, the
 adaptive DOP853 integrator \cite{hairer1993} keeps the relative error in $C$
-below $10^{-13}$, and the fixed-step RK4 integrator used inside the simulator
-converges with a measured order of 3.92 (theory: 4).
+at or below $\jacobiDrift$, and the fixed-step RK4 integrator used inside the simulator
+converges with a measured order of \rkOrder\ (theory: 4).
 
 \subsection{Unmodelled physics: elliptic orbit and solar radiation pressure}
 \label{sec:mismatch-model}
@@ -171,7 +171,8 @@ the Sun with $a_0 = P\,C_r\,(A/m) = \srpAccel$~m/s$^2$ at 1~AU, using
 $P = \srpP$~N/m$^2$ \cite{montenbruck2000}, $C_r = \srpCr$ and an assumed
 $A/m = \srpAm$~m$^2$/kg. This is only \srpPctLimit\,\% of the thrust limit,
 but it always points the same way: cancelling it completely costs
-\srpDvYear~m/s per year, 20--30 times the nominal holding cost. In
+\srpDvYear~m/s per year, about \srpOverLqrHold\ times the nominal holding cost of
+LQR ($\rho = 3$). In
 \eqref{eq:er3bp} SRP simply lowers the Sun's effective mass from $1-\mu$ to
 $1-\mu-a_0$, which moves the equilibrium \srpShiftKm~km sunward of $L_1$.
 
@@ -190,9 +191,9 @@ farther from the second body and $\lambda$ would change by a relative
 $\lambdaEmbRel$, which is negligible for the comparisons here, so we keep the
 Earth-only value throughout. Section~\ref{sec:moon} splits the second body into
 two, $(1-q)\mu$ and $q\mu$ with $q = M_\text{Moon}/(M_\text{Earth} +
-M_\text{Moon}) = \qMoon$ (so the simulated Earth and Moon are both 1.2\,\%
-lighter than the real ones), placed 384\,400~km apart about the point $(1-\mu, 0)$
-and turning once per synodic month (29.53 days) in the rotating frame
+M_\text{Moon}) = \qMoon$ (so the simulated Earth and Moon are both \qMoonPct\,\%
+lighter than the real ones), placed \earthMoonKm~km apart about the point $(1-\mu, 0)$
+and turning once per synodic month (\synodicDays\ days) in the rotating frame
 (circular, coplanar lunar orbit). The total mass is unchanged, so the Lagrange
 points do not move; what is added is the tidal difference between two bodies
 and one. At $L_1$ it has a constant part (its mean over a synodic month) of
@@ -228,7 +229,7 @@ units; the $e$-folding time is $1/\lambda$ in days.}
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{l1_escape}
-\caption{Uncontrolled drift from $L_1$, starting 150~m away at rest. Left: the
+\caption{Uncontrolled drift from $L_1$, starting \escapeOffsetM~m away at rest. Left: the
 distance grows at the rate predicted by the unstable eigenvalue. Right: the
 escape trajectory in the rotating frame.}
 \label{fig:escape}
@@ -381,7 +382,7 @@ $\lVert\mathbf{a}\rVert \leq 1$, which is mapped to thrust by
 \label{eq:actionmap}
 \end{equation}
 the same limit as DQN's largest action. With the plain linear map ($p = 1$),
-the holding thrust LQR uses (about $2\times10^{-9}$~m/s$^2$) corresponds to an
+the holding thrust LQR uses (median $\thrLqrMedian$~m/s$^2$) corresponds to an
 action of norm $\linearActionForHold$, a value the Gaussian policy struggles to
 output precisely. With the cubic map ($p = 3$) the same thrust needs
 $\lVert\mathbf{a}\rVert \approx \cubicActionForHold$, while the full thrust is
@@ -1001,7 +1002,7 @@ easy to output.
 
 \paragraph{Single runs can mislead.}
 Two of our first-run conclusions did not survive retraining: the fuel ratio
-(``1.6$\times$ LQR while holding'' for seed 0 becomes
+(\cubSeedZeroHoldRatio$\times$ LQR while holding for training seed 0, but
 \cubRatioMin--\cubRatioMax$\times$ across seeds) and the advantage under the
 thrust limit, which disappeared entirely. This matches the warnings of
 Henderson et~al.\ \cite{henderson2018} and Agarwal et~al.\ \cite{agarwal2021}.

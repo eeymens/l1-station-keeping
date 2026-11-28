@@ -1,7 +1,8 @@
 """Phase 6: every number and table in the paper, generated from the results.
 
-Nothing in paper/main.tex is typed by hand: this script reads the raw CSVs in
-experiments/ (written by scripts 05, 07, 09, 10, 12, 13 and 14), recomputes the few
+Every result quoted in paper/main.tex comes from here (paper/README.md lists the
+few inputs and settings that are typed by hand): this script reads the raw
+results in experiments/ (written by scripts 02-05, 07, 09, 10, 12-24), recomputes the few
 quantities that need a simulation (thrust statistics, the unstable mode's pull,
 the Lagrange-point table), and writes
 
@@ -76,6 +77,7 @@ def mean_of(rows, key, kept_only=True):
 
 
 macros = {}
+values = {}          # unrounded numbers shared between the sections below
 
 
 def macro(name, value):
@@ -135,6 +137,17 @@ Point & Distance from Earth & Unstable eigenvalue $\lambda$ & $e$-folding time \
           .replace(",", "{,}"))
     macro("lambdaEmbRel", sci(abs(st_e["growth_rate"] / l1[2] - 1), 1))
     macro("qMoon", num(Q_MOON, 4))
+    macro("qMoonPct", num(100 * Q_MOON, 1))
+    from cr3bp.perturbations import EARTH_MOON_KM, SYNODIC_MONTH_DAYS
+    macro("earthMoonKm", f"{EARTH_MOON_KM:,.0f}".replace(",", r"\,"))
+    macro("synodicDays", num(SYNODIC_MONTH_DAYS, 2))
+
+    # integrator validation and the escape example (scripts/02, 03)
+    jv = json.loads((EXP / "jacobi_validation.json").read_text())
+    macro("jacobiDrift", sci(jv["dop853_max_rel_jacobi_drift_10y"], 1))
+    macro("rkOrder", num(jv["rk4_order"], 2))
+    esc = json.loads((EXP / "l1_escape.json").read_text())
+    macro("escapeOffsetM", f"{esc['offset_m']:.0f}")
 
     # Audit Ö5: the Moon's tidal pull at L1 over one synodic month
     from cr3bp.constants import ACCEL_UNIT_MPS2
@@ -205,6 +218,7 @@ def comparison():
     lqr = single("LQR rho=3")
     dqn = single("DQN (dqn_l1_run2)")
     macro("lqrHoldDv", num(lqr[0], 3))
+    values["lqr_hold_dv"] = lqr[0]
     macro("lqrHoldDist", num(lqr[1], 2))
     macro("lqrAcqDv", num(lqr[3], 2))
     macro("lqrAcqDist", f"{lqr[4]:.0f}")
@@ -317,6 +331,9 @@ def ratios():
         lines.append(rf"{config} & mean $\pm$ std & ${m:.2f} \pm {s:.2f}$ & -- & \\")
     hold = [float(per[(n, "holding")]["lqr_ratio"]) for n in CUBIC]
     macro("cubRatioMin", num(min(hold), 1))
+    macro("cubSeedZeroHoldRatio", num(next(float(r["lqr_ratio"]) for r in load("seed_study.csv")
+                                           if r["model"] == "ppo_l1"
+                                           and r["scenario"] == "holding"), 2))
     macro("cubRatioMax", num(max(hold), 1))
     acqr = [float(per[(n, "acquisition")]["lqr_ratio"]) for n in CUBIC
             if per[(n, "acquisition")]["vs_lqr_branch"] == "inside"]
@@ -518,6 +535,7 @@ def mismatch():
     macro("srpAccel", sci(SRP_DEFAULT_MPS2, 2))
     macro("srpPctLimit", f"{100 * SRP_DEFAULT_MPS2 / 1e-6:.0f}")
     macro("srpDvYear", num(SRP_DEFAULT_MPS2 * 365.25 * 86400, 1))
+    macro("srpOverLqrHold", f"{SRP_DEFAULT_MPS2 * 365.25 * 86400 / values['lqr_hold_dv']:.0f}")
     macro("srpShiftKm", f"{abs(shift_km):.0f}")
 
     rows = load("model_mismatch.csv")

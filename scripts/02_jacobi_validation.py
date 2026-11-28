@@ -43,6 +43,13 @@ for h, e in zip(steps, errors):
     print(f"RK4 h={h:<6} final position error = {e:.3e}   max Jacobi drift = {drifts[h][1].max():.2e}")
 print(f"Measured RK4 convergence order: {order:.2f}  (expected 4)")
 
+# the paper quotes these two numbers (scripts/11 reads them)
+import json  # noqa: E402
+(FIG_DIR.parent / "experiments" / "jacobi_validation.json").write_text(json.dumps(
+    {"dop853_max_rel_jacobi_drift_10y": float(drift_ref.max()),
+     "rk4_order": float(order), "rk4_steps": steps,
+     "rk4_final_pos_errors": [float(e) for e in errors]}, indent=1) + "\n")
+
 # ---------------------------------------------------------------- figure
 plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.4))

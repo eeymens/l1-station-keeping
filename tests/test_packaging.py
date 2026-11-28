@@ -40,3 +40,15 @@ def test_committed_lstm_models_load():
             pytest.skip("models/ppo_lstm_s*.zip not present")
         _, policy = load_policy(ROOT / "models", f"ppo_lstm_s{s}")[:2]
         assert callable(policy)
+
+
+def test_paper_figures_exist_and_are_listed_for_overleaf():
+    """Audit (small): the Overleaf figure list in paper/README.md was out of date."""
+    tex = (ROOT / "paper" / "main.tex").read_text()
+    readme = (ROOT / "paper" / "README.md").read_text()
+    figs = re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}", tex)
+    assert figs
+    for f in figs:
+        found = [p for p in (ROOT / "figures").glob(f + ".*")]
+        assert found, f"figure {f} is not in figures/"
+        assert any(p.name in readme for p in found), f"{f} missing from paper/README.md"
