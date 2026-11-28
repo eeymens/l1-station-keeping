@@ -52,3 +52,16 @@ def test_paper_figures_exist_and_are_listed_for_overleaf():
         found = [p for p in (ROOT / "figures").glob(f + ".*")]
         assert found, f"figure {f} is not in figures/"
         assert any(p.name in readme for p in found), f"{f} missing from paper/README.md"
+
+
+def test_every_reference_is_cited_and_every_citation_defined():
+    """Audit (small): sutton2018 sat in references.bib without a citation."""
+    bib = (ROOT / "paper" / "references.bib").read_text()
+    tex = (ROOT / "paper" / "main.tex").read_text()
+    for name in ("generated",):                 # citations inside generated tables count too
+        for f in (ROOT / "paper" / name).glob("*.tex"):
+            tex += f.read_text()
+    keys = set(re.findall(r"@\w+\{([^,\s]+),", bib))
+    cited = {k.strip() for c in re.findall(r"\\cite[tp]?\{([^}]+)\}", tex) for k in c.split(",")}
+    assert not keys - cited, f"in references.bib but never cited: {sorted(keys - cited)}"
+    assert not cited - keys, f"cited but not in references.bib: {sorted(cited - keys)}"
