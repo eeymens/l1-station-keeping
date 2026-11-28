@@ -677,7 +677,12 @@ def _plain_log(ax, axis="both"):
     fmt = FuncFormatter(lambda v, _: f"{v:g}")
     axes = {"x": [ax.xaxis], "y": [ax.yaxis], "both": [ax.xaxis, ax.yaxis]}[axis]
     for a in axes:
-        a.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+        # label 1-2-5 per decade only on short axes: on wide ones the labels
+        # collide ("50100", audit), so thin them to 1-3 or 1 per decade
+        lo, hi = (ax.get_xlim() if a is ax.xaxis else ax.get_ylim())
+        span = np.log10(hi / lo) if lo > 0 and hi > lo else 1.0
+        subs = (1.0, 2.0, 5.0) if span <= 1.7 else (1.0, 3.0) if span <= 2.6 else (1.0,)
+        a.set_major_locator(LogLocator(base=10, subs=subs))
         a.set_major_formatter(fmt)
         a.set_minor_formatter(NullFormatter())
 
