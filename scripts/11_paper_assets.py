@@ -162,6 +162,15 @@ Point & Distance from Earth & Unstable eigenvalue $\lambda$ & $e$-folding time \
     macro("moonMagMean", sci(mag.mean(), 2))
     macro("moonPeak", sci(mag.max(), 2))
 
+    # Kalman-filter Riccati solve of Bias-LQR / Harmonic-LQR (rho = 1, default sigma_d)
+    from cr3bp.control import BiasLQRController, HarmonicLQRController
+    macro("ricBalRes", sci(max(c(rho=1.0, riccati="balanced").riccati_info["residual"]
+                               for c in (BiasLQRController, HarmonicLQRController)), 1))
+    macro("ricLegBias", sci(BiasLQRController(rho=1.0, riccati="legacy")
+                            .riccati_info["residual"], 1))
+    macro("ricLegHarm", sci(HarmonicLQRController(rho=1.0, riccati="legacy")
+                            .riccati_info["residual"], 1))
+
     # Pull of the unstable mode at a given offset: ~ lambda^2 r (dimensional).
     lam_s = l1[2] / (TIME_UNIT_DAYS * 86_400.0)               # 1/s
     for key, r_km in (("Three", 3000.0), ("Five", 5000.0)):
@@ -1128,6 +1137,10 @@ def moon():
     env = [f(dense[(r["condition"], "RES-PPO-M", r["train_seed"])], "envelope_ratio") if dense
            else f(r, "envelope_ratio") for r in resm]
     macro("moResmEnvMin", f"{min(env):.3f}")
+    nd = [f(dense[(r["condition"], "RES-PPO-M", r["train_seed"])], "dominated") == 0
+          for r in resm] if dense else []
+    macro("moResmDenseNd", str(sum(nd)))
+    macro("moResmDenseOf", str(len(nd)))
     macro("moResmEnvMax", f"{max(env):.3f}")
     if dense:
         d = [r for r in dense.values() if r["family"] == "DR-PPO-M"]

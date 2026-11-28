@@ -338,7 +338,15 @@ state the linear model can hold against $\hat{\mathbf{d}}$,
 \quad\text{s.t.}\quad (A_d - I)\mathbf{x} + B_d(\mathbf{u} + \hat{\mathbf{d}}) = 0,
 \end{equation}
 and applies $\mathbf{u} = \mathbf{u}_{ss} - K(\hat{\mathbf{x}} - \mathbf{x}_{ss})$,
-as in offset-free model predictive control \cite{pannocchia2003}. With a large
+as in offset-free model predictive control \cite{pannocchia2003}. The filter's
+Riccati equation is badly scaled in nondimensional units; we solve it after a
+diagonal change of variables (relative residual $\ricBalRes$). The first
+version of this study solved it unscaled, which leaves a relative residual of
+$\ricLegBias$ for Bias-LQR and $\ricLegHarm$ for Harmonic-LQR (below); every
+classical design in this paper was flown again with the scaled solve. The
+residual agents of Sections~\ref{sec:phase8} and~\ref{sec:moon} were trained
+on a base with the unscaled solve and keep it, since that is the controller
+they learned to correct. With a large
 $\rho$ it parks where gravity alone balances the force. All three classical
 families keep the nominal CR3BP model. Under strong mismatch the tightest
 tracking of the $r_\text{ref} = 1000$~km design is limited by the velocity
@@ -886,7 +894,9 @@ the end of training, and its Harmonic-LQR base alone scores \resmCkBase\
 coarse sweep in any holding case, but a dense search of Harmonic-LQR and
 Bias-LQR (\moDenseDesigns\ more designs per condition, $r_\text{ref}$ from 10
 to 1000~km $\times$ 41 values of $\rho$) puts all its seeds at
-\moResmEnvMin--\moResmEnvMax$\times$ the envelope. DR-PPO-M, learning from
+\moResmEnvMin--\moResmEnvMax$\times$ the envelope (\moResmDenseNd\ of its
+\moResmDenseOf\ seed/condition cases without a single dominating design; at
+$k = 1$ + Moon the filter search below settles them). DR-PPO-M, learning from
 scratch, spends \moDrmAgnMin--\moDrmAgnMax$\times$ the fuel of the best
 Moon-agnostic classical design of that sweep at equal accuracy at $k = 1$,
 i.e.\ it learned from data what the agnostic designs miss. After the dense
@@ -909,11 +919,11 @@ plus every design of the earlier sweeps: \kThreeDesigns\ designs. To keep the
 fresh seeds clean, every design was first screened on \kThreeNScreen\ seeds
 (300--309) used nowhere else; the \kThreeFinal\ designs within
 \kThreeMargin\,\% of the screening envelope (of all families, or of the
-Moon-agnostic ones) then flew the fresh and the test seeds. For
-$\sigma_d \le 10^{-10}$~m/s$^2$ the filter's Riccati equation, badly scaled in
-nondimensional units, could not be solved as written; we solve the same
-equation in scaled coordinates (relative residual $\sim 10^{-10}$), and
-\kThreeFailed\ designs failed.
+Moon-agnostic ones) then flew the fresh and the test seeds. The new grid uses
+the scaled Riccati solve of Section~\ref{sec:lqi} (the unscaled one fails for
+$\sigma_d \le 10^{-10}$~m/s$^2$), and \kThreeFailed\ designs failed; the
+designs carried over from the earlier sweeps entered this search with the
+unscaled solve they had at the time, as extra candidates.
 
 The result (Table~\ref{tab:k3}) withdraws the earlier claim. A faster
 Harmonic-LQR filter, with $\sigma_d$ between $\kThreeBwBestMin$ and
