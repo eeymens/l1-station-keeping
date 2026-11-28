@@ -970,6 +970,9 @@ def lstm():
     hold = [f(one(rows, "LSTM-PPO", k, "holding", "mean"), "vs_dr_ppo") for k in pert]
     macro("lsHoldSaveMin", f"{100 * (1 - max(hold)):.0f}")
     macro("lsHoldSaveMax", f"{100 * (1 - min(hold)):.0f}")
+    case = [f(r, "vs_dr_ppo") for k in pert for r in seeds(k, "holding")]   # audit Ö8
+    macro("lsHoldSaveCaseMin", f"{100 * (1 - max(case)):.1f}")
+    macro("lsHoldSaveCaseMax", f"{100 * (1 - min(case)):.0f}")
     macro("lsKzeroVsDr", num(f(one(rows, "LSTM-PPO", 0.0, "holding", "mean"), "vs_dr_ppo"), 1))
     macro("lsKzeroDv", num(f(one(rows, "LSTM-PPO", 0.0, "holding", "mean"), "dv_mps"), 2))
     hp = [r for k in pert for r in seeds(k, "holding")]
@@ -1040,8 +1043,8 @@ def moon():
                                      for r in load("moon_frontier_designs.csv")}))
           if dense else "0")
 
-    def best_dv(c, fam_set, dist):
-        ok = [f(p, "dv_mps") for p in cls if p["condition"] == c and p["scenario"] == "holding"
+    def best_dv(c, fam_set, dist, scen="holding"):
+        ok = [f(p, "dv_mps") for p in cls if p["condition"] == c and p["scenario"] == scen
               and p["family"] in fam_set and f(p, "survival") == 1.0
               and f(p, "mean_dist_km") <= dist]
         return min(ok) if ok else float("nan")
@@ -1087,6 +1090,14 @@ def moon():
     agn = [f(r, "dv_mps") / best_dv("k=1 + Moon", AGNOSTIC, f(r, "mean_dist_km")) for r in drm]
     macro("moDrmAgnMin", num(min(agn), 2))
     macro("moDrmAgnMax", num(max(agn), 2))
+    # audit Ö8: in recovery the Moon-trained agent does not beat the agnostic designs
+    rec_drm = seeds("DR-PPO-M", "k=1 + Moon", "acquisition")
+    ragn = [f(r, "dv_mps") / best_dv("k=1 + Moon", AGNOSTIC, f(r, "mean_dist_km"), "acquisition")
+            for r in rec_drm]
+    macro("moDrmRecAgnMin", num(min(ragn), 2))
+    macro("moDrmRecAgnMax", num(max(ragn), 2))
+    n_above = sum(v > 1 for v in ragn)
+    macro("moDrmRecAgnAbove", "all" if n_above == len(ragn) else f"{n_above} of {len(ragn)}")
     resm = [r for c in conds for r in seeds("RES-PPO-M", c, "holding")]
     env = [f(dense[(r["condition"], "RES-PPO-M", r["train_seed"])], "envelope_ratio") if dense
            else f(r, "envelope_ratio") for r in resm]

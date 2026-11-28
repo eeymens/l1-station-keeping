@@ -62,9 +62,9 @@ disturbance-estimating LQR also reaches the classical Pareto frontier: on 100 fr
 seeds and after a dense search of the classical design space, no classical
 design dominates it, although its advantage is at most \peFsMarginMax\,\%.
 The Moon, whose pull near $L_1$ oscillates on top of a constant part, is
-where learning gains most against simple baselines: PPO trained with it spends
-\kThreeAgnMin--\kThreeAgnMax$\times$ the fuel of classical controllers that do
-not model the Moon. A classical controller that models the Moon's frequency
+where learning gains most against simple baselines: while holding, PPO trained
+with it spends \kThreeAgnMin--\kThreeAgnMax$\times$ the fuel of classical
+controllers that do not model the Moon (in recovery it does not beat them). A classical controller that models the Moon's frequency
 closes the gap once its Kalman filter is tuned too: on fresh seeds it
 dominates \kThreeFreshDomWord\ of five training seeds, and the remaining one is
 \kThreeBestEnv$\times$ its frontier (95\,\% CI
@@ -806,7 +806,9 @@ classical design dominates.}
 
 \paragraph{The architecture was the problem.} LSTM-PPO uses less fuel than
 DR-PPO with the same training seed in \lsPertWin\ of \lsPertCases\ cases with
-SRP ($k \ge 0.5$), \lsHoldSaveMin--\lsHoldSaveMax\,\% less while holding, and
+SRP ($k \ge 0.5$), \lsHoldSaveMin--\lsHoldSaveMax\,\% less while holding on
+average over the training seeds (\lsHoldSaveCaseMin--\lsHoldSaveCaseMax\,\% in
+the individual seed/severity cases), and
 in \lsWinCases\ of \lsCases\ cases overall. While holding with SRP it is
 the first \emph{purely learned} controller that reaches the classical
 frontier: \lsNondom\ of \lsNondomOf\ seed/severity cases are not dominated by
@@ -1028,7 +1030,11 @@ control here.
 anticipated, and it partly confirms it. Against classical controllers that do
 not model the Moon, an agent trained with it saves
 \kThreeAgnSaveMin--\kThreeAgnSaveMax\,\% of the fuel at
-equal accuracy, without anyone writing down the Moon's frequency. But the
+equal accuracy while holding, without anyone writing down the Moon's frequency.
+In recovery the advantage disappears: DR-PPO-M needs
+\moDrmRecAgnMin--\moDrmRecAgnMax$\times$ the fuel of the best Moon-agnostic
+design at its accuracy (coarse sweep, $k = 1$ + Moon), more than it in
+\moDrmRecAgnAbove\ training seeds. But the
 classical engineer who does write it down (Harmonic-LQR, a few dozen lines)
 and tunes its filter gets back to the frontier: no RL seed is meaningfully
 below it. Our reading is that RL's advantage here is the cost of
@@ -1071,8 +1077,8 @@ still dominate it, and Earth's eccentricity has almost no effect on holding the
 point. A residual PPO correction on that estimator reaches, but does not
 meaningfully move, the classical frontier, and so does a recurrent PPO agent
 without a classical base. Under the Moon's periodic pull,
-PPO trained with the Moon beats, while holding, every classical design that
-does not model it, but a classical design that models the Moon and has its
+PPO trained with the Moon beats, while holding (not in recovery), every
+classical design that does not model it, but a classical design that models the Moon and has its
 filter tuned dominates \kThreeFreshDomWord\ of five training seeds and matches
 the remaining one.
 Natural next steps are halo-orbit
