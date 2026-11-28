@@ -723,6 +723,31 @@ classical design in our sweep reaches more cheaply. In recovery the residual
 costs fuel instead: \peResAcqMin--\peResAcqMax$\times$ the envelope, dominated in
 \peResAcqDom\ of \peResAcqOf\ cases.
 
+\paragraph{What was kept: a lightly trained residual.} Every RES-PPO model is
+its first checkpoint, after \resCkBestStep\ of \resCkTotalSteps\ training steps.
+The selection score was highest there (\resCkFirstMin--\resCkFirstMax) and fell
+as training went on, to \resCkLastMin--\resCkLastMax\ at the end
+(Fig.~\ref{fig:rescheck}); the base alone, with a zero residual, scores higher
+still (\resCkBase). The reason is a mismatch between the training reward and the
+selection score: over a one-year episode the reward weighs distance about
+\resCkWeightRatio\ times more heavily, relative to fuel, than the score does.
+Training therefore pushes the agent towards tighter and costlier tracking, which
+the score penalises, and the checkpoint closest to the base wins. The residual
+results below are thus those of a correction trained for \resCkPctTrained\,\% of its
+budget that shifts its base along the frontier towards tighter tracking, not of
+a converged policy. A reward matched to the selection score might behave
+differently; we did not test it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{paper_res_checkpoints}
+\caption{Model-selection score (seeds 0--4, higher is better) of every
+checkpoint of the residual agents, five training seeds each. Both families
+keep their first checkpoint (dots); the dashed line is the base controller
+alone (zero residual action), flown the same way.}
+\label{fig:rescheck}
+\end{figure}
+
 \paragraph{Confirmation on fresh seeds.} Margins below one per cent need
 care, so we re-tested the holding claim on 100 new seeds (200--299) against a
 denser grid of 570 Bias-LQR and LQI designs per severity ($r_\text{ref} \in
@@ -840,7 +865,11 @@ observations is informative about a force that changes within days. LSTM-PPO,
 the best agent under SRP, spends \lsMoonAll$\times$: it learned to estimate the
 force it was trained on, not unmodelled forces in general.
 
-\paragraph{Agents trained with the Moon.} RES-PPO-M is not dominated by the
+\paragraph{Agents trained with the Moon.} RES-PPO-M, like RES-PPO, is its
+\resmCkBestStep\ checkpoint in every seed: its selection score fell from
+\resmCkFirstMin--\resmCkFirstMax\ there to \resmCkLastMin--\resmCkLastMax\ at
+the end of training, and its Harmonic-LQR base alone scores \resmCkBase\
+(Fig.~\ref{fig:rescheck}). It is not dominated by the
 coarse sweep in any holding case, but a dense search of Harmonic-LQR and
 Bias-LQR (\moDenseDesigns\ more designs per condition, $r_\text{ref}$ from 10
 to 1000~km $\times$ 41 values of $\rho$) puts all its seeds at
@@ -1017,7 +1046,10 @@ is limited to the eccentricity, SRP and a circular, coplanar Moon; the
 planets, the Moon's inclination and eccentricity, and a full ephemeris model
 are not included, and the SRP area-to-mass ratio is an assumption. The RL reward and the LQR cost are different
 functions, which is why we compare on the measured fuel--accuracy plane
-instead. Finally, we tuned the RL hyperparameters only lightly; better tuning
+instead; for the residual agents this mismatch decided model selection: they
+are their \resCkBestStep-step checkpoints, because the selection score weighs
+distance about \resCkWeightRatio\ times less than their reward does
+(Section~\ref{sec:phase8}). Finally, we tuned the RL hyperparameters only lightly; better tuning
 could narrow the gap, but the agents would still have to beat a controller that
 is optimal for the linearised problem.
 
