@@ -214,7 +214,7 @@ With the Moon included (below), holding within 10 km costs 6.3 m/s per year and 
 | 2 | 1.028 | 1.071 | 0.998 | 4/5 |
 | 4 | 1.017 | 1.045 | 1.000 | 4/5 |
 
-So phase 8's memory failure was the architecture, not missing information. Limits: without SRP (k = 0) the LSTM spends 1.5× DR-PPO's fuel, and in recovery all 25 cases are dominated. Full table (incl. recovery) in the paper. Raw results: `experiments/phase9.csv`.
+So phase 8's memory failure was the architecture, not missing information. **But it does not reach the frontier** (audit Ö2/Ö11, `scripts/24_lstm_frontier_check.py`): with a dense classical grid screened on seeds 310–319 (incl. the Kalman filter's random walk 2e-11–5e-9 m/s²) and everything flown on fresh seeds 200–299, LSTM-PPO is 1.003–1.056× the classical envelope (95 % bootstrap CIs all above 1) and dominated in 15 of 15 cases (k = 0.5, 1, 2). Against the untuned designs alone, 9 of 15 are undominated. Per-seed results: `experiments/lstm_check_agents.csv`. Other limits: without SRP (k = 0) the LSTM spends 1.5× DR-PPO's fuel, and in recovery all 25 cases are dominated. Full table (incl. recovery) in the paper. Raw results: `experiments/phase9.csv`.
 
 **The Moon (phase 9).** The CR3BP's second body is split into the Earth and the Moon circling their barycentre (same total mass, so L1 stays put; circular coplanar lunar orbit). What is added is the tidal difference: at L1 a constant part of 1.14e-7 m/s² (away from the Sun like SRP, 1.9× as large) plus an oscillation mostly every 14.8 days; its magnitude averages 2.9e-7 m/s² and peaks at 6.4e-7. It is checked against a brute-force inertial integration with two bodies (< 1 m after 30 days). No phase 7–8 controller was built or trained with it. The classical side gets its textbook fix, **Harmonic-LQR** (a Kalman filter with oscillators at 1–3× the synodic rate, internal model principle); since that uses knowledge of the Moon, two RL families are also trained *with* the Moon on CI (DR-PPO-M; RES-PPO-M = residual on Harmonic-LQR).
 
@@ -280,7 +280,7 @@ git clone https://github.com/eeymens/l1-station-keeping.git
 cd l1-station-keeping
 make install        # pip install -e ".[dev,rl]"  (CPU-only PyTorch is enough)
 make test           # pytest, 83 tests
-make reproduce      # every figure, CSV and paper number from the trained models (~4 h on two cores, mostly the phase-7/8 classical sweeps)
+make reproduce      # every figure, CSV and paper number from the trained models (~10 h on two cores; see the Makefile for the split)
 make paper          # paper/main.pdf (needs LaTeX)
 ```
 

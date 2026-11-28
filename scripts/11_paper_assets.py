@@ -1052,6 +1052,76 @@ $k$ & DR-PPO & MEM-PPO & LSTM-PPO & / DR-PPO & not dominated \\
 \end{tabular}""")
 
 
+def lstm_check():
+    """scripts/24 (audit Ö2, Ö11): LSTM-PPO on fresh seeds, dense classical set, bootstrap."""
+    if not (EXP / "lstm_check_agents.csv").exists():
+        return
+    run = json.loads((EXP / "lstm_check_run.json").read_text())
+    ag, fin = load("lstm_check_agents.csv"), load("lstm_check_final.csv")
+    conf = load("confirmation_classical.csv")
+    f = lambda r, k: float(r[k])  # noqa: E731
+
+    def dominated(rows, a):
+        return any(f(r, "survival") == 1 and f(r, "mean_dist_km") <= f(a, "mean_dist_km")
+                   and f(r, "dv_mps") <= f(a, "dv_mps") for r in rows)
+
+    # dominated by the scripts/14 designs alone (filter random walk at its default)
+    for a in ag:
+        a["dom_default"] = dominated([r for r in conf if f(r, "k") == f(a, "k")], a)
+    macro("lcGrid", f"{run['n_grid_per_k']:,}".replace(",", "{,}"))
+    macro("lcKeptMin", str(min(run["kept_per_k"].values())))
+    macro("lcKeptMax", str(max(run["kept_per_k"].values())))
+    macro("lcConfDesigns", str(run["n_confirmation_designs_per_k"]))
+    macro("lcScreenFirst", str(run["screen_seeds"][0]))
+    macro("lcScreenLast", str(run["screen_seeds"][1]))
+    macro("lcBoot", f"{run['n_boot']:,}".replace(",", "{,}"))
+    macro("lcCases", str(len(ag)))
+    macro("lcNondom", str(sum(f(a, "dominated") == 0 for a in ag)))
+    macro("lcNondomDefault", str(sum(not a["dom_default"] for a in ag)))
+    hi = [a for a in ag if f(a, "k") >= 1]
+    macro("lcNondomDefaultKone", str(sum(not a["dom_default"] for a in hi)))
+    macro("lcCasesKone", str(len(hi)))
+    macro("lcNondomDefaultKhalf", str(sum(not a["dom_default"] for a in ag if f(a, "k") < 1)))
+    macro("lcEnvMin", f"{min(f(a, 'envelope_ratio') for a in ag):.3f}")
+    macro("lcEnvMax", f"{max(f(a, 'envelope_ratio') for a in ag):.3f}")
+    macro("lcEnvKoneMax", f"{max(f(a, 'envelope_ratio') for a in hi):.3f}")
+    macro("lcCiLoMin", f"{min(f(a, 'ci_low') for a in ag):.3f}")
+    macro("lcPNondomMax", num(max(f(a, "p_not_dominated") for a in ag), 2))
+    macro("lcSaveMaxPct", num(100 * (max(f(a, "envelope_ratio") for a in ag) - 1), 1))
+    macro("lcSaveMinPct", num(100 * (min(f(a, "envelope_ratio") for a in ag) - 1), 1))
+    # which filter random walk the dominating designs use most
+    walks = {}
+    for a in ag:
+        for r in fin:
+            if (f(r, "k") == f(a, "k") and r["family"] == "Bias-LQR" and f(r, "survival") == 1
+                    and f(r, "mean_dist_km") <= f(a, "mean_dist_km")
+                    and f(r, "dv_mps") <= f(a, "dv_mps")):
+                walks[r["bias_walk_mps2"]] = walks.get(r["bias_walk_mps2"], 0) + 1
+    top = sorted(walks, key=walks.get, reverse=True)[:2]
+    macro("lcWalkTop", "$" + r"$ and $".join(sci(float(w), 1) for w in sorted(top, key=float))
+          + "$")
+
+    lines = []
+    for k in sorted({f(a, "k") for a in ag}):
+        for a in [a for a in ag if f(a, "k") == k]:
+            lines.append(rf"{k:g} & {a['train_seed']} & {f(a, 'dv_mps'):.3f} & "
+                         rf"{f(a, 'mean_dist_km'):.2f} & {f(a, 'envelope_ratio'):.3f} & "
+                         rf"[{f(a, 'ci_low'):.3f}, {f(a, 'ci_high'):.3f}] & "
+                         rf"{'yes' if a['dom_default'] else 'no'} & "
+                         rf"{'yes' if f(a, 'dominated') else 'no'} \\")
+        lines.append(r"\addlinespace")
+    write_table("tab_lstm_check.tex", r"""
+\begin{tabular}{llcccccc}
+\toprule
+ & & $\dv$ & dist. & $\times$ & 95\,\% CI & \multicolumn{2}{c}{dominated by} \\
+\cmidrule(lr){7-8}
+$k$ & seed & [m/s] & [km] & envelope & (bootstrap) & default filter & tuned filter \\
+\midrule
+""" + "\n".join(lines[:-1]) + r"""
+\bottomrule
+\end{tabular}""")
+
+
 # ---------------------------------------------------------------- 9. the Moon
 MOON_FAMS = ("DR-PPO", "MEM-PPO", "RES-PPO", "LSTM-PPO", "DR-PPO-M", "RES-PPO-M")
 AGNOSTIC = ("LQR", "LQI", "Bias-LQR")
@@ -1363,7 +1433,7 @@ def residual_checkpoints():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for step in (dynamics, lqr_phase3, comparison, ratios, robustness, thrust_logs,
-                 hyperparameters, mismatch, phase8, lstm, moon, k3, missions, figures, mismatch_figure, phase8_figure,
+                 hyperparameters, mismatch, phase8, lstm, lstm_check, moon, k3, missions, figures, mismatch_figure, phase8_figure,
                  residual_checkpoints):
         step()
         print(f"{step.__name__} done", flush=True)

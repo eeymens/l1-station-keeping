@@ -124,7 +124,8 @@ Kurtarmada (acquisition) LSTM-PPO yine DR-PPO'dan biraz ucuz ama 25 durumun 25'i
 **Cevap (a): sorun ağdaydı.**
 - SRP varken (k ≥ 0.5) LSTM-PPO, aynı seed'li DR-PPO'dan 40 durumun 33'ünde daha az yakıt harcıyor. Tutmada %2–10 tasarruf.
 - Tutmada 20 seed/k durumunun **14'ünde hiçbir klasik tasarım onu domine etmiyor**. k ≥ 1'de klasik zarfın 0.992–1.007 katında, L1'e 6 km'den yakın.
-- Yani klasik bir taban olmadan, **tamamen öğrenilmiş** bir kontrolcü ilk kez Pareto sınırına ulaştı. Bilgi gözlemlerde varmış, 10 günlük yığılmış pencere onu çıkaramamış, LSTM çıkarıyor.
+- **Denetim güncellemesi (Ö2, Kasım 2026):** Bu sonuç test seed'leri ve ayarlanmamış klasik tasarımlarla bulunmuştu. Taze seed'lerde (200–299), ayrı eleme seed'leriyle (310–319) seçilmiş yoğun bir tasarım kümesine karşı, Kalman filtresinin random walk'u da ayarlanınca LSTM-PPO 15 durumun 15'inde domine ediliyor (zarfın 1.003–1.056 katı, bootstrap GA'ların hepsi 1'in üstünde). Yani sınıra **çok yaklaşıyor ama ulaşmıyor**. Ayrıntı: `scripts/24_lstm_frontier_check.py`, makalede Tablo `tab:lstm-check`.
+- (Eski yorum:) Yani klasik bir taban olmadan, **tamamen öğrenilmiş** bir kontrolcü ilk kez Pareto sınırına ulaştı. Bilgi gözlemlerde varmış, 10 günlük yığılmış pencere onu çıkaramamış, LSTM çıkarıyor.
 
 **İki sınır (rapora dürüstçe yaz):**
 - SRP yokken (k = 0) hafıza pahalıya geliyor: DR-PPO'nun 1.5 katı yakıt (yılda 0.24 m/s, mutlak olarak çok küçük). "Kuvvet yok" cevabını öğrenememiş.

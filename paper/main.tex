@@ -56,7 +56,10 @@ and come within \mmDrHoldMin--\mmDrHoldMax$\times$ of the best of \mmDesigns\
 classical designs, but all \mmRlRuns\ RL test cases are still dominated once the
 classical side is allowed integral action or a disturbance estimator. A
 stacked window of past observations does not help PPO, but a recurrent (LSTM)
-policy does and, while holding, reaches the classical frontier on its own.
+policy does: while holding with SRP it comes within
+\lcSaveMinPct--\lcSaveMaxPct\,\% of the classical frontier on fresh seeds, but once
+the classical Kalman filter's process noise is tuned as well, a classical design
+dominates it in all \lcCases\ seed/severity cases.
 Residual RL on top of the
 disturbance-estimating LQR also reaches the classical Pareto frontier: on 100 fresh
 seeds and after a dense search of the classical design space, no classical
@@ -829,18 +832,56 @@ SRP ($k \ge 0.5$), \lsHoldSaveMin--\lsHoldSaveMax\,\% less while holding on
 average over the training seeds (\lsHoldSaveCaseMin--\lsHoldSaveCaseMax\,\% in
 the individual seed/severity cases), and
 in \lsWinCases\ of \lsCases\ cases overall. While holding with SRP it is
-the first \emph{purely learned} controller that reaches the classical
-frontier: \lsNondom\ of \lsNondomOf\ seed/severity cases are not dominated by
-any classical design, and at $k \ge 1$ its $\dv$ lies
-\lsEnvMin--\lsEnvMax$\times$ the classical envelope, holding within
-\lsHoldDistMax~km. The information MEM-PPO failed to use was therefore in the
-observations; a recurrent network extracts it, a stacked window with the same
-budget did not. Two limits remain. Without SRP ($k = 0$) memory costs fuel:
+the first \emph{purely learned} controller that comes close to the classical
+frontier: on the test seeds \lsNondom\ of \lsNondomOf\ seed/severity cases are not
+dominated by any of the \mmDesigns\ phase-7 designs, and at $k \ge 1$ its $\dv$ lies
+\lsEnvMin--\lsEnvMax$\times$ that envelope, holding within \lsHoldDistMax~km. The
+information MEM-PPO failed to use was therefore in the observations; a recurrent
+network extracts it, a stacked window with the same budget did not.
+
+\paragraph{On the frontier, or just below it?} Those test-seed numbers do not
+settle whether LSTM-PPO reaches the frontier, so we re-checked it as for the
+Moon (Section~\ref{sec:moon}), with the seeds kept apart
+(\texttt{scripts/24}). A dense classical grid (\lcGrid\ Bias-LQR and LQI designs
+per severity, now including the Bias-LQR filter's random walk
+step $\sigma_d \in [2\times10^{-11}, 5\times10^{-9}]$~m/s$^2$ per day and three LQI integral
+times) was screened on seeds \lcScreenFirst--\lcScreenLast, used nowhere else;
+the \lcKeptMin--\lcKeptMax\ designs per severity near the screening envelope and
+the agents then flew the 100 fresh seeds 200--299, together with the
+\lcConfDesigns\ phase-8 confirmation designs per severity. Neither the test
+seeds nor the fresh seeds chose a design. Table~\ref{tab:lstm-check} gives the
+result per training seed, with a paired bootstrap over the fresh seeds
+(\lcBoot\ resamples). Against the confirmation designs alone (filter random
+walk at its default $2\times10^{-10}$~m/s$^2$ per day), \lcNondomDefault\ of
+\lcCases\ cases are not dominated (\lcNondomDefaultKone\ of \lcCasesKone\ at
+$k \ge 1$, \lcNondomDefaultKhalf\ of 5 at $k = 0.5$). With the filter's random walk tuned, \lcNondom\ of
+\lcCases\ are: LSTM-PPO lies \lcEnvMin--\lcEnvMax$\times$ the classical envelope
+(at most \lcEnvKoneMax$\times$ at $k \ge 1$), every bootstrap interval lies
+above 1, and the dominating designs mostly use $\sigma_d$ =
+\lcWalkTop~m/s$^2$ per day. As with the Moon, the classical side closes the gap once
+its filter is tuned. LSTM-PPO is therefore close to the frontier, within
+\lcSaveMinPct--\lcSaveMaxPct\,\%, but not on it.
+
+\begin{table}[t]
+\centering
+\caption{LSTM-PPO while holding with SRP on fresh seeds 200--299: fuel and mean
+distance per training seed, $\dv$ divided by the classical envelope at the same
+distance with a 95\,\% paired-bootstrap interval, and whether a classical
+design dominates it. ``Default filter'': the \lcConfDesigns\ phase-8
+confirmation designs per severity ($\sigma_d = 2\times10^{-10}$~m/s$^2$ per day);
+``tuned filter'': these plus the designs kept from the screening on seeds
+\lcScreenFirst--\lcScreenLast\ (\texttt{scripts/24}).}
+\label{tab:lstm-check}
+\small
+\input{generated/tab_lstm_check}
+\end{table}
+
+Two further limits remain. Without SRP ($k = 0$) memory costs fuel:
 LSTM-PPO spends \lsKzeroVsDr$\times$ DR-PPO's (\lsKzeroDv~m/s per year), so it
 has not learned that ``no force'' is also an answer. In recovery it is
 dominated in \lsAcqDom\ of \lsAcqOf\ cases, like every agent before it. As for
-RES-PPO, reaching the frontier is not moving it: LSTM-PPO learned to do what
-the Kalman filter does, not something better.
+RES-PPO, coming close to the frontier is not moving it: LSTM-PPO learned to
+do what the Kalman filter does, slightly less well than a tuned one.
 
 \subsection{The Moon: a disturbance that is not only a bias}
 \label{sec:moon}
@@ -1041,8 +1082,9 @@ gain is one where the missing physics cannot be summarised as a slowly
 varying bias, or where it can only be inferred from a history of
 observations. That calls for a recurrent or history-based policy. A stacked observation
 window failed (Section~\ref{sec:phase8}), but a recurrent policy succeeded:
-LSTM-PPO learned to do what the Kalman filter does and reached the frontier
-without any classical help (Section~\ref{sec:lstm}). Keeping the classical
+LSTM-PPO learned to do what the Kalman filter does and came within
+\lcSaveMinPct--\lcSaveMaxPct\,\% of the frontier without any classical help,
+although a tuned filter still dominates it (Section~\ref{sec:lstm}). Keeping the classical
 estimator and letting RL correct its output also works. The residual agent matches the
 classical frontier, which is a useful practical result (a learned correction
 on a trusted classical controller is easy to certify, since a zero action
@@ -1099,8 +1141,9 @@ PPO agent comes within \mmDrHoldMin--\mmDrHoldMax$\times$ of the best classical
 fuel. Classical controllers with integral action or a disturbance estimator
 still dominate it, and Earth's eccentricity has almost no effect on holding the
 point. A residual PPO correction on that estimator reaches, but does not
-meaningfully move, the classical frontier, and so does a recurrent PPO agent
-without a classical base. Under the Moon's periodic pull,
+meaningfully move, the classical frontier. A recurrent PPO agent without a
+classical base comes within \lcSaveMinPct--\lcSaveMaxPct\,\% of it on fresh
+seeds but is dominated once the classical filter's process noise is tuned. Under the Moon's periodic pull,
 PPO trained with the Moon beats, while holding (not in recovery), every
 classical design that does not model it, but a classical design that models the Moon and has its
 filter tuned dominates \kThreeFreshDomWord\ of five training seeds and matches
