@@ -281,8 +281,8 @@ Velocity Verlet is not used because the Coriolis term depends on velocity, which
 git clone https://github.com/eeymens/l1-station-keeping.git
 cd l1-station-keeping
 make install        # pip install -e ".[dev,rl]"  (CPU-only PyTorch is enough)
-make test           # pytest, 83 tests
-make reproduce      # every figure, CSV and paper number from the trained models (~10 h on two cores; see the Makefile for the split)
+make test           # pytest, 111 tests
+make reproduce      # every figure, CSV and paper number from the trained models (~12 h on two cores; see the Makefile for the split)
 make paper          # paper/main.pdf (needs LaTeX)
 ```
 
