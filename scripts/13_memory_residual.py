@@ -18,7 +18,9 @@ Both are flown on test seeds 100-119 at k = 0, 0.5, 1, 2, 4 and compared with
 the same 345 classical designs as phase 7 (experiments/model_mismatch_classical.csv,
 written by scripts/12). The residual agent's own base, Bias-LQR rho = 1 capped
 at the agents' thrust limit of 1e-6 m/s^2, is flown too ("RES base"): a
-residual agent is only useful if it improves on it.
+residual agent is only useful if it improves on it. It keeps the "legacy"
+filter Riccati solve the agents were trained on (cr3bp.control.riccati); the
+classical designs it is compared with use the accurate "balanced" solve.
 
 Columns as in scripts/12 (best_classical_ratio, excess_dv_mps, dominated),
 plus for RES-PPO the delta-v and distance relative to its base, and
@@ -81,7 +83,8 @@ def main():
                 for models in RL.values() for name in models.values()}
     rows = []
     for k in KS:
-        base = summarize(evaluate(BiasLQRController(rho=1.0, u_max_mps2=1e-6), seeds=TEST_SEEDS,
+        base = summarize(evaluate(BiasLQRController(rho=1.0, u_max_mps2=1e-6, riccati="legacy"),
+                                  seeds=TEST_SEEDS,
                                   perturbation_k=k))
         for scen, m in base.items():
             rows.append({"family": "RES base", "train_seed": -1, "model": "Bias-LQR rho=1 capped",

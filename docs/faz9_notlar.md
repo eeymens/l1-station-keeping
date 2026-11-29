@@ -20,13 +20,16 @@ Jüri büyük ihtimalle şunu soracak: "Yılda 2 m/s buldun. Bu çok mu, az mı?
 
 | Görev | Yıllık Δv [m/s] | Nereden |
 | --- | --- | --- |
-| SOHO 1996–98 | 2.4 | Roberts (2003): "devir başına ortalama 1.2 m/s, yani yılda 2.4 m/s" |
-| SOHO 2004–11 | 0.36* | Roberts (2011): manevra başına ortalama 0.09 m/s, yılda ~4 manevra |
-| WIND 2008–11 | 0.68* | Roberts (2011): manevra başına ortalama 0.17 m/s, yılda ~4 manevra |
+| SOHO 1996–2000 | 2'nin biraz üstü | Dunham & Roberts (2001), özet: "yılda 2 m/s'nin biraz üstü, yılda ~4 manevra" |
+| SOHO 2003 ortası–2011 | 0.36* | Roberts (2011): manevra başına ortalama 0.09 m/s, yılda ~4 manevra |
+| WIND 2004–11 | 1.12* | Roberts (2011): 2004'ten beri manevra başına ortalama 0.28 m/s; makalenin kendi özeti "ACE ve WIND için yılda ~1.0 m/s" |
+| WIND 2008 ortası–2011 | 0.68* | Roberts (2011): 2008 ortasından beri manevra başına ortalama 0.17 m/s |
 | ACE 2003–11 | 1.0 | Roberts (2011): "yılda yaklaşık bir metre/saniye" |
-| JWST (L2, planlanan) | 2.43* | Dichmann vd. (2014): 10.5 yılda 25.5 m/s |
+| JWST (L2) | 2.43† | Dichmann vd. (2014): "10.5 yılda 25.5 m/s, yani yılda 2.43 m/s" |
 
-\* Bu değerleri **biz hesapladık** (manevra büyüklüğü × yılda 4, ya da toplam ÷ yıl). Makalede yıllık değer olarak doğrudan yazmıyor. Jüriye de böyle söyle, kaynağa olmayan bir şeyi yüklemiş olmayız.
+\* Bu değerleri **biz hesapladık** (manevra büyüklüğü × yılda 4). Makalede yıllık değer olarak doğrudan yazmıyor. Jüriye de böyle söyle, kaynağa olmayan bir şeyi yüklemiş olmayız.
+† Kaynakta doğrudan yazıyor ama bu **muhafazakâr bir bütçe** (Monte Carlo'nun %99'luk değeri), gerçekten harcanmış Δv değil.
+Kasım 2026 denetimi (Ö6): Roberts (2003)'teki "devir başına 1.2 m/s" alıntısı erişilebilir bir kopyada doğrulanamadı, yerine Dunham & Roberts (2001) kondu.
 
 Bizim değerler (k = 1, yani gerçek eksantriklik ve bizim SRP varsayımımız, 20 test seed'i, tutma senaryosu):
 
@@ -39,7 +42,7 @@ Bizim değerler (k = 1, yani gerçek eksantriklik ve bizim SRP varsayımımız, 
 
 ### Nasıl yorumlanır?
 
-**Mertebe tutuyor.** Gerçek görevler yılda 0.36–2.43 m/s harcıyor, bizimkiler 0.40–2.02 m/s. Sayılar aynı aralıkta. Bu, simülatörümüzün ve SRP varsayımımızın gerçekçi olduğunun bağımsız bir kontrolü.
+**Mertebe tutuyor.** Gerçek görevler yılda 0.36–2.43 m/s harcıyor (üst değer JWST'nin bütçesi; uçmuş L1 görevleri 0.36 ile 2'nin biraz üstü arasında), bizimkiler 0.40–2.02 m/s. Sayılar aynı aralıkta. Bu, simülatörümüzün ve SRP varsayımımızın gerçekçi olduğunun bağımsız bir kontrolü.
 
 **Ama bu bir yarış değil.** Görevler aynı değil, jüriye bunu sen söyle, onlar sormadan:
 
@@ -110,18 +113,19 @@ LSTM'li PPO, MLP'li PPO'dan ~10 kat yavaş: Bir seed için MLP ~25 dk sürerken 
 
 | k | DR-PPO | MEM-PPO | LSTM-PPO | LSTM / DR-PPO | Domine edilmeyen LSTM seed'i |
 | --- | --- | --- | --- | --- | --- |
-| 0 (tutma) | 5.92 | 12.20 | 8.06 | 1.50 | 0/5 |
-| 0.5 | 1.095 | 1.332 | 1.008 | 0.90 | 2/5 |
-| 1 | 1.057 | 1.151 | 0.996 | 0.94 | 4/5 |
-| 2 | 1.028 | 1.071 | 0.998 | 0.97 | 4/5 |
-| 4 | 1.017 | 1.045 | 1.000 | 0.98 | 4/5 |
+| 0 (tutma) | 5.94 | 12.24 | 8.10 | 1.50 | 0/5 |
+| 0.5 | 1.095 | 1.331 | 1.007 | 0.90 | 2/5 |
+| 1 | 1.057 | 1.150 | 0.996 | 0.94 | 4/5 |
+| 2 | 1.026 | 1.071 | 0.998 | 0.97 | 4/5 |
+| 4 | 1.016 | 1.044 | 1.000 | 0.98 | 4/5 |
 
 Kurtarmada (acquisition) LSTM-PPO yine DR-PPO'dan biraz ucuz ama 25 durumun 25'inde domine ediliyor.
 
 **Cevap (a): sorun ağdaydı.**
 - SRP varken (k ≥ 0.5) LSTM-PPO, aynı seed'li DR-PPO'dan 40 durumun 33'ünde daha az yakıt harcıyor. Tutmada %2–10 tasarruf.
 - Tutmada 20 seed/k durumunun **14'ünde hiçbir klasik tasarım onu domine etmiyor**. k ≥ 1'de klasik zarfın 0.992–1.007 katında, L1'e 6 km'den yakın.
-- Yani klasik bir taban olmadan, **tamamen öğrenilmiş** bir kontrolcü ilk kez Pareto sınırına ulaştı. Bilgi gözlemlerde varmış, 10 günlük yığılmış pencere onu çıkaramamış, LSTM çıkarıyor.
+- **Denetim güncellemesi (Ö2, Kasım 2026):** Bu sonuç test seed'leri ve ayarlanmamış klasik tasarımlarla bulunmuştu. Taze seed'lerde (200–299), ayrı eleme seed'leriyle (310–319) seçilmiş yoğun bir tasarım kümesine karşı, Kalman filtresinin random walk'u da ayarlanınca LSTM-PPO 15 durumun 15'inde domine ediliyor (zarfın 1.003–1.056 katı, bootstrap GA'ların hepsi 1'in üstünde). Yani sınıra **çok yaklaşıyor ama ulaşmıyor**. Ayrıntı: `scripts/24_lstm_frontier_check.py`, makalede Tablo `tab:lstm-check`.
+- (Eski yorum:) Yani klasik bir taban olmadan, **tamamen öğrenilmiş** bir kontrolcü ilk kez Pareto sınırına ulaştı. Bilgi gözlemlerde varmış, 10 günlük yığılmış pencere onu çıkaramamış, LSTM çıkarıyor.
 
 **İki sınır (rapora dürüstçe yaz):**
 - SRP yokken (k = 0) hafıza pahalıya geliyor: DR-PPO'nun 1.5 katı yakıt (yılda 0.24 m/s, mutlak olarak çok küçük). "Kuvvet yok" cevabını öğrenememiş.
@@ -204,8 +208,8 @@ Hiçbir kontrolcü Ay ile tasarlanmadı ya da eğitilmedi. Hepsi Ay'la burada **
 
 | | Sadece Ay | k=1 + Ay |
 | --- | --- | --- |
-| Bias-LQR | 10.11 m/s | 10.52 m/s |
-| Harmonic-LQR | 4.97 m/s | 6.32 m/s |
+| Bias-LQR | 9.98 m/s | 10.39 m/s |
+| Harmonic-LQR | 4.96 m/s | 6.32 m/s |
 
 Ay'ın frekansını filtreye koymak maliyeti yarıya indiriyor. İç model ilkesi çalışıyor.
 
@@ -222,12 +226,12 @@ Ay'ın frekansını filtreye koymak maliyeti yarıya indiriyor. İç model ilkes
 
 > **Güncelleme (28 Kasım 2026, denetim K3, `scripts/21_k3_tuning_sweep.py`): Aşağıdaki "2/5, sınırın altında" sonucu geri çekildi.** Yukarıdaki aramalar Kalman filtresinin süreç gürültüsünü (`bias_walk_mps2`) 2e-10'da sabit bırakmıştı. Bu parametre de tarandı: Bias-LQR ve Harmonic-LQR için 1e-11 – 1e-6 arası 11 değer, LQI için integral süresi 7.5–960 gün arası 8 değer, hepsi 11 r_ref × 41 ρ ile çaprazlandı. Eski tasarımlar da eklenince toplam 14.954 tasarım oldu. Eleme, başka hiçbir yerde kullanılmayan 300–309 seed'lerinde yapıldı. Nihai karşılaştırma 200–299 seed'lerinde, eşleştirilmiş bootstrap ile yapıldı. Sonuç: DR-PPO-M seed 2 → 1.027× (domine ediliyor), seed 4 → 0.998× (95 % GA 0.995–1.000, domine edilmiyor ama fark %0.2, yani yılda 0.01 m/s; istatistiksel olarak sınırın *üstünde*). **5'te 1, ve o da sınırın üstünde.** RES-PPO-M de 5 seed'in hepsinde domine ediliyor (1.015–1.022×). Ay'ı bilmeyen klasiğe göre oran 0.74–0.98× oldu, çünkü Bias-LQR'nin filtresi hızlandırılınca salınımı kısmen takip edebiliyor. Doğru okuma: **Ay'ı modelleyen ve filtresi ayarlanmış klasik kontrolcü, en iyi RL ile aynı seviyede, diğerlerinden de iyi.** Bu tabloda k=1 + Ay için güncel "domine edilmeyen" değerleri DR-PPO-M'de 1/5, RES-PPO-M'de 0/5. Ayrıca bw ≤ 1e-10'da Harmonic-LQR'nin Riccati denklemi çözülemiyordu; `riccati="balanced"` ile düzeltildi.
 
-- **RES-PPO-M** (Harmonic-LQR'nin üstüne residual): Yoğun aramadan sonra zarfın 1.000–1.006 katında. Faz 8'deki RES-PPO ile aynı desen: Sınıra ulaşıyor ama geçemiyor.
+- **RES-PPO-M** (Harmonic-LQR'nin üstüne residual): Yoğun aramadan sonra zarfın 0.999–1.005 katında. Faz 8'deki RES-PPO ile aynı desen: Sınıra ulaşıyor ama geçemiyor.
 - **DR-PPO-M** (sıfırdan öğrenen, Ay ile eğitilmiş): Ay'ı bilmeyen klasik tasarımlara göre **%9–31 daha az yakıt** harcıyor (0.69–0.91×). Bunu Ay'ın frekansını kimse ona söylemeden, sadece veriden öğrendi.
-- **En önemli sonuç:** DR-PPO-M'in 2 seed'i (2 ve 4), k=1 + Ay koşulunda Ay'ın frekansını bilen Harmonic-LQR'nin bile **sınırının altında** kalıyor: test seed'lerinde zarfın 0.983–0.986 katı.
+- **En önemli sonuç:** DR-PPO-M'in 2 seed'i (2 ve 4), k=1 + Ay koşulunda Ay'ın frekansını bilen Harmonic-LQR'nin bile **sınırının altında** kalıyor: test seed'lerinde zarfın 0.982–0.984 katı (balanced Riccati ile; bu iddia sonra K3'te geri çekildi).
 - **Doğrulama** (`scripts/19` ve `scripts/20`):
   - Yoğun arama: Harmonic-LQR ve Bias-LQR, r_ref 10–1000 km × 41 ρ değeri, koşul başına 902 ek tasarım. 2 ajan hâlâ domine edilmiyor. 3. seed bu aramada domine edildi, o yüzden 3 değil 2 diyoruz.
-  - **100 yeni seed (200–299)**, çevredeki 538 klasik tasarımla: İki ajan da domine edilmiyor, zarfın 0.984–0.986 katında. Sonuç tutarlı.
+  - **100 yeni seed (200–299)**, çevredeki 539 klasik tasarımla: İki ajan da domine edilmiyor, zarfın 0.983–0.985 katında. Sonuç tutarlı.
 
 **Bu projenin ilk "RL klasik sınırın altında" sonucu.** Ama dürüst olmak lazım, sonuç dar:
 - 5 seed'in sadece 2'si,

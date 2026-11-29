@@ -88,11 +88,13 @@ class BiasLQRController(LQRController):
         1-sigma change of the disturbance per control interval (random walk).
         Sets how fast the estimate follows a slowly varying disturbance.
     riccati : {"legacy", "balanced"}
-        How the filter's Riccati equation is solved (see `cr3bp.control.riccati`);
-        "legacy" (default) reproduces every committed result.
+        How the filter's Riccati equation is solved (see `cr3bp.control.riccati`).
+        "balanced" (default since audit item "legacy Riccati") is accurate;
+        "legacy" reproduces the phase 7-9 results and is the base of the
+        RES-PPO agents (see `cr3bp.envs.l1_env`).
     """
 
-    def __init__(self, noise=None, bias_walk_mps2=2e-10, riccati="legacy", **kwargs):
+    def __init__(self, noise=None, bias_walk_mps2=2e-10, riccati="balanced", **kwargs):
         super().__init__(**kwargs)
         noise = NoiseModel() if noise is None else noise
         n, m = self.Bd.shape

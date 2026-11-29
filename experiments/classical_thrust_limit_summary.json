@@ -1,0 +1,189 @@
+{
+ "n_designs": 3417,
+ "n_comparisons": 22,
+ "n_holding": 2833,
+ "n_acquisition": 584,
+ "n_over_limit": 491,
+ "n_over_limit_holding": 53,
+ "n_over_limit_acquisition": 438,
+ "peak_max_mps2": 0.0003548744804218392,
+ "peak_max_holding_mps2": 1.6785224230952086e-06,
+ "share_days_over_max": 0.5608219178082191,
+ "share_days_over_max_holding": 0.001095890410958904,
+ "dv_change_max_abs": 0.7889986899015087,
+ "dv_change_max_abs_holding": 0.0005158573604403527,
+ "dist_change_max_abs_holding": 0.0024128483658563127,
+ "dv_change_min_acquisition": -0.7889986899015087,
+ "dist_change_median_acquisition": 0.4348800903337421,
+ "dist_change_max_acquisition": 30.777418033618275,
+ "dist_change_max_abs": 30.777418033618275,
+ "survival_capped_min": 1.0,
+ "recovery_recheck": {
+  "phase 7": {
+   "n": 40,
+   "dominated_free": 40,
+   "dominated_capped": 40,
+   "lost": []
+  },
+  "phase 8": {
+   "n": 75,
+   "dominated_free": 75,
+   "dominated_capped": 72,
+   "lost": [
+    "phase 7 k=0 RES-PPO seed 2",
+    "phase 7 k=0 RES-PPO seed 4",
+    "phase 7 k=0.5 RES-PPO seed 1"
+   ]
+  },
+  "phase 9": {
+   "n": 25,
+   "dominated_free": 25,
+   "dominated_capped": 25,
+   "lost": []
+  },
+  "Moon sweep": {
+   "n": 60,
+   "dominated_free": 60,
+   "dominated_capped": 57,
+   "lost": [
+    "Moon sweep k=1 + Moon RES-PPO-M seed 2",
+    "Moon sweep Moon RES-PPO-M seed 4",
+    "Moon sweep k=1 + Moon RES-PPO-M seed 4"
+   ]
+  }
+ },
+ "by_comparison": {
+  "phase 7 k=0 | holding": {
+   "n": 93,
+   "n_over": 0,
+   "peak_max": 9.970269000356262e-08,
+   "dv_change_max_abs": 0.0
+  },
+  "phase 7 k=0 | acquisition": {
+   "n": 78,
+   "n_over": 78,
+   "peak_max": 0.00023594313575594087,
+   "dv_change_max_abs": 0.5816927731155324
+  },
+  "phase 7 k=0.5 | holding": {
+   "n": 88,
+   "n_over": 0,
+   "peak_max": 9.35434300974412e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "phase 7 k=0.5 | acquisition": {
+   "n": 81,
+   "n_over": 67,
+   "peak_max": 0.00023682918626465174,
+   "dv_change_max_abs": 0.5873440690961421
+  },
+  "phase 7 k=1 | holding": {
+   "n": 85,
+   "n_over": 0,
+   "peak_max": 9.208570815517341e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "phase 7 k=1 | acquisition": {
+   "n": 95,
+   "n_over": 73,
+   "peak_max": 0.00023772869579034928,
+   "dv_change_max_abs": 0.593336846651197
+  },
+  "phase 7 k=2 | holding": {
+   "n": 80,
+   "n_over": 0,
+   "peak_max": 9.271481074984444e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "phase 7 k=2 | acquisition": {
+   "n": 97,
+   "n_over": 70,
+   "peak_max": 0.0003076933978284813,
+   "dv_change_max_abs": 0.707662734811241
+  },
+  "phase 7 k=4 | holding": {
+   "n": 66,
+   "n_over": 1,
+   "peak_max": 1.0435286243458303e-06,
+   "dv_change_max_abs": 9.725784014591454e-05
+  },
+  "phase 7 k=4 | acquisition": {
+   "n": 87,
+   "n_over": 64,
+   "peak_max": 0.0003548744804218392,
+   "dv_change_max_abs": 0.7889986899015087
+  },
+  "Moon sweep Moon | holding": {
+   "n": 90,
+   "n_over": 7,
+   "peak_max": 1.576966486394268e-06,
+   "dv_change_max_abs": 0.0005158573604403527
+  },
+  "Moon sweep Moon | acquisition": {
+   "n": 70,
+   "n_over": 42,
+   "peak_max": 0.00023142424532015775,
+   "dv_change_max_abs": 0.591736698317173
+  },
+  "Moon sweep k=1 + Moon | holding": {
+   "n": 86,
+   "n_over": 7,
+   "peak_max": 1.6785224230952086e-06,
+   "dv_change_max_abs": 0.00016558424652624026
+  },
+  "Moon sweep k=1 + Moon | acquisition": {
+   "n": 76,
+   "n_over": 44,
+   "peak_max": 0.0003466254433273202,
+   "dv_change_max_abs": 0.7481793909161543
+  },
+  "Moon dense Moon | holding": {
+   "n": 298,
+   "n_over": 15,
+   "peak_max": 1.576966486394268e-06,
+   "dv_change_max_abs": 0.0005158573604403527
+  },
+  "Moon dense k=1 + Moon | holding": {
+   "n": 305,
+   "n_over": 15,
+   "peak_max": 1.6785224230952086e-06,
+   "dv_change_max_abs": 0.00017881936505248497
+  },
+  "confirmation k=0.5 | holding": {
+   "n": 204,
+   "n_over": 0,
+   "peak_max": 8.369768404111916e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "confirmation k=1 | holding": {
+   "n": 195,
+   "n_over": 0,
+   "peak_max": 8.491102332672456e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "confirmation k=2 | holding": {
+   "n": 179,
+   "n_over": 0,
+   "peak_max": 9.045379948741623e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "frontier search k=0.5 | holding": {
+   "n": 298,
+   "n_over": 0,
+   "peak_max": 5.575774126102853e-08,
+   "dv_change_max_abs": 0.0
+  },
+  "frontier search k=1 | holding": {
+   "n": 293,
+   "n_over": 0,
+   "peak_max": 1.1122283732710477e-07,
+   "dv_change_max_abs": 0.0
+  },
+  "K3 k=1 + Moon | holding": {
+   "n": 473,
+   "n_over": 8,
+   "peak_max": 1.2501079438774385e-06,
+   "dv_change_max_abs": 0.00024875506196520014
+  }
+ }
+}

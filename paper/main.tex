@@ -34,16 +34,18 @@ $e$-folding time of \efoldDays~days, unless it fires its thrusters regularly.
 We ask whether a deep reinforcement learning (RL) agent can hold it there with
 less fuel than a linear--quadratic regulator (LQR). All controllers fly the same
 nonlinear planar circular restricted three-body model with navigation errors,
-thrust errors and unmodelled forces, and are scored on 20 held-out random
-seeds. A DQN agent with 25 discrete actions keeps the spacecraft in every test
-episode but needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of LQR. With a
+thrust errors and unmodelled forces, and are scored on 20 test seeds never used
+for training or model selection; the frontier claims are re-checked on 100
+fresh seeds. A DQN agent with 25 discrete actions keeps the spacecraft in every test
+episode but, in two runs with one training seed each (a single-seed result),
+needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of LQR. With a
 continuous action and a cubic thrust map, PPO reaches the right thrust scale and
 spends \cubHoldDv~m/s per year while holding (LQR: \lqrHoldDv~m/s). Comparing
 against LQR tuned to the \emph{same} tracking accuracy, PPO needs
 \cubRatioMin--\cubRatioMax$\times$ LQR's fuel across three training seeds and
 never reaches the LQR fuel--accuracy curve. Most of the DQN--LQR gap therefore
-came from the action representation, not from learning, but LQR remains
-Pareto-optimal. Two single-run findings did not survive retraining with new
+came from the action representation, not from learning, but no learned agent
+reaches LQR's fuel--accuracy curve. Two single-run findings did not survive retraining with new
 seeds, including an apparent advantage of PPO under a thrust limit; we report
 them as a cautionary example. Finally, we fly every controller in dynamics its
 model does not contain: Earth's elliptic orbit and solar radiation pressure
@@ -54,15 +56,18 @@ and come within \mmDrHoldMin--\mmDrHoldMax$\times$ of the best of \mmDesigns\
 classical designs, but all \mmRlRuns\ RL test cases are still dominated once the
 classical side is allowed integral action or a disturbance estimator. A
 stacked window of past observations does not help PPO, but a recurrent (LSTM)
-policy does and, while holding, reaches the classical frontier on its own.
+policy does: while holding with SRP it comes within
+\lcSaveMinPct--\lcSaveMaxPct\,\% of the classical frontier on fresh seeds, but once
+the classical Kalman filter's process noise is tuned as well, a classical design
+dominates it in all \lcCases\ seed/severity cases.
 Residual RL on top of the
 disturbance-estimating LQR also reaches the classical Pareto frontier: on 100 fresh
 seeds and after a dense search of the classical design space, no classical
 design dominates it, although its advantage is at most \peFsMarginMax\,\%.
-The Moon, whose pull near $L_1$ oscillates instead of staying constant, is
-where learning gains most against simple baselines: PPO trained with it spends
-\kThreeAgnMin--\kThreeAgnMax$\times$ the fuel of classical controllers that do
-not model the Moon. A classical controller that models the Moon's frequency
+The Moon, whose pull near $L_1$ oscillates on top of a constant part, is
+where learning gains most against simple baselines: while holding, PPO trained
+with it spends \kThreeAgnMin--\kThreeAgnMax$\times$ the fuel of classical
+controllers that do not model the Moon (in recovery it does not beat them). A classical controller that models the Moon's frequency
 closes the gap once its Kalman filter is tuned too: on fresh seeds it
 dominates \kThreeFreshDomWord\ of five training seeds, and the remaining one is
 \kThreeBestEnv$\times$ its frontier (95\,\% CI
@@ -77,15 +82,15 @@ The collinear Lagrange points $L_1$ and $L_2$ of the Sun--Earth system are
 attractive places for observatories: SOHO watches the Sun from $L_1$, and JWST
 observes from near $L_2$. Both points are equilibria of the circular restricted
 three-body problem (CR3BP), but unstable ones \cite{szebehely1967,koon2011}. A
-spacecraft left exactly at $L_1$ with a 150~m error drifts away by a factor $e$
+spacecraft left exactly at $L_1$ with a \escapeOffsetM~m error drifts away by a factor $e$
 every \efoldDays~days and is more than a million kilometres away within a year
 (Fig.~\ref{fig:escape}). Missions therefore perform \emph{station-keeping}: small,
 regular thruster firings that cancel the unstable motion
 \cite{farquhar1970,howell1993}.
 
 Classical station-keeping uses linear control around the reference. Recently,
-deep reinforcement learning has been applied to guidance and station-keeping in
-multi-body dynamics \cite{lafarge2021,lafarge2022,molnar2020,suda2023}, often
+deep reinforcement learning \cite{sutton2018} has been applied to guidance and
+station-keeping in multi-body dynamics \cite{lafarge2021,lafarge2023,molnar2020,suda2023}, often
 with promising results. Our question is narrower and deliberately simple:
 \begin{quote}
 \emph{On the most basic station-keeping problem, holding the $L_1$ point
@@ -94,7 +99,10 @@ accuracy?}
 \end{quote}
 We expected LQR to be hard to beat, because the motion stays in a region where
 the linearised dynamics are very accurate and LQR is the optimal controller for
-linear dynamics and quadratic cost. The value of the experiment is in measuring
+linear dynamics and quadratic cost when the state is known exactly. With noisy
+measurements the optimal linear controller is LQG (LQR with a Kalman filter);
+our baseline LQR acts on the noisy estimate without a filter, so it is a strong
+but not an optimal reference. The value of the experiment is in measuring
 \emph{how close} RL gets, and \emph{why} it falls short.
 
 Our contributions are:
@@ -107,7 +115,8 @@ Our contributions are:
 \item Evidence that the action representation, not the learning algorithm, is
       the main reason DQN needs much more fuel: a continuous PPO agent with a
       cubic thrust map reduces the gap from \dqnRatioMin--\dqnRatioMax$\times$
-      to \cubRatioMin--\cubRatioMax$\times$.
+      (DQN, one training seed) to \cubRatioMin--\cubRatioMax$\times$ (PPO,
+      three training seeds).
 \item A seed study showing which conclusions hold across training seeds and
       which do not \cite{henderson2018,agarwal2021}.
 \end{enumerate}
@@ -119,7 +128,8 @@ Our contributions are:
 
 We use the standard nondimensional units: the Sun--Earth distance is 1, the
 total mass is 1 and the Earth's orbital period is $2\pi$, so one time unit is
-\tuDays~days. The mass ratio is $\mu = m_E/(m_S + m_E) = \muSE$. In the frame
+\tuDays~days. The mass ratio is $\mu = m_E/(m_S + m_E) = \muSE$, with the
+Earth's mass alone (see the end of Section~\ref{sec:mismatch-model}). In the frame
 rotating with the Earth, with the Sun at $(-\mu, 0)$ and the Earth at
 $(1-\mu, 0)$, the planar equations of motion with a control acceleration
 $\mathbf{u} = (u_x, u_y)$ are
@@ -133,8 +143,8 @@ where $r_1$ and $r_2$ are the distances to the Sun and the Earth. With
 $\mathbf{u} = 0$ the Jacobi constant $C = 2\Omega - \dot{x}^2 - \dot{y}^2$ is
 conserved, which we use to validate the integrators. Over ten years, the
 adaptive DOP853 integrator \cite{hairer1993} keeps the relative error in $C$
-below $10^{-13}$, and the fixed-step RK4 integrator used inside the simulator
-converges with a measured order of 3.92 (theory: 4).
+at or below $\jacobiDrift$, and the fixed-step RK4 integrator used inside the simulator
+converges with a measured order of \rkOrder\ (theory: 4).
 
 \subsection{Unmodelled physics: elliptic orbit and solar radiation pressure}
 \label{sec:mismatch-model}
@@ -167,7 +177,8 @@ the Sun with $a_0 = P\,C_r\,(A/m) = \srpAccel$~m/s$^2$ at 1~AU, using
 $P = \srpP$~N/m$^2$ \cite{montenbruck2000}, $C_r = \srpCr$ and an assumed
 $A/m = \srpAm$~m$^2$/kg. This is only \srpPctLimit\,\% of the thrust limit,
 but it always points the same way: cancelling it completely costs
-\srpDvYear~m/s per year, 20--30 times the nominal holding cost. In
+\srpDvYear~m/s per year, about \srpOverLqrHold\ times the nominal holding cost of
+LQR ($\rho = 3$). In
 \eqref{eq:er3bp} SRP simply lowers the Sun's effective mass from $1-\mu$ to
 $1-\mu-a_0$, which moves the equilibrium \srpShiftKm~km sunward of $L_1$.
 
@@ -179,16 +190,23 @@ navigation and thrust errors stay identical across controllers and across $k$.
 A brute-force integration in an inertial frame, with the Sun and the Earth on
 Kepler ellipses, agrees with \eqref{eq:er3bp} to better than 1~m after 30 days.
 
-\paragraph{The Moon.} The second body of \eqref{eq:cr3bp} stands for the Earth
-and the Moon as one point mass. Section~\ref{sec:moon} splits it into the two
-bodies, $(1-q)\mu$ and $q\mu$ with $q = M_\text{Moon}/(M_\text{Earth} +
-M_\text{Moon}) = 0.0122$, placed 384\,400~km apart about the point $(1-\mu, 0)$
-and turning once per synodic month (29.53 days) in the rotating frame
+\paragraph{The Moon.} The second body of \eqref{eq:cr3bp} has the Earth's mass
+only. The usual Sun--Earth model puts the Earth--Moon barycentre there with
+both masses, $\mu = \muSEM$; with that value $L_1$ would lie \lOneShiftEmbKm~km
+farther from the second body and $\lambda$ would change by a relative
+$\lambdaEmbRel$, which is negligible for the comparisons here, so we keep the
+Earth-only value throughout. Section~\ref{sec:moon} splits the second body into
+two, $(1-q)\mu$ and $q\mu$ with $q = M_\text{Moon}/(M_\text{Earth} +
+M_\text{Moon}) = \qMoon$ (so the simulated Earth and Moon are both \qMoonPct\,\%
+lighter than the real ones), placed \earthMoonKm~km apart about the point $(1-\mu, 0)$
+and turning once per synodic month (\synodicDays\ days) in the rotating frame
 (circular, coplanar lunar orbit). The total mass is unchanged, so the Lagrange
 points do not move; what is added is the tidal difference between two bodies
-and one, about $10^{-7}$~m/s$^2$ on average near $L_1$ and up to
-$6\times10^{-7}$~m/s$^2$, mostly at half the synodic period. Unlike SRP it is
-not a slowly varying bias. It enters \eqref{eq:er3bp} like the thrust, through
+and one. At $L_1$ it has a constant part (its mean over a synodic month) of
+$\moonDc$~m/s$^2$, pointing away from the Sun like SRP and \moonDcSrp\ times as
+large, plus an oscillation mostly at half the synodic period; its magnitude
+averages $\moonMagMean$~m/s$^2$ and peaks at $\moonPeak$~m/s$^2$. Unlike SRP it
+is therefore not only a slowly varying bias. It enters \eqref{eq:er3bp} like the thrust, through
 $g$. An inertial integration with the Earth and the Moon as separate bodies
 agrees to better than 1~m after 30 days, for $e = 0$ and $e = \eEarth$.
 
@@ -217,7 +235,7 @@ units; the $e$-folding time is $1/\lambda$ in days.}
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{l1_escape}
-\caption{Uncontrolled drift from $L_1$, starting 150~m away at rest. Left: the
+\caption{Uncontrolled drift from $L_1$, starting \escapeOffsetM~m away at rest. Left: the
 distance grows at the rate predicted by the unstable eigenvalue. Right: the
 escape trajectory in the rotating frame.}
 \label{fig:escape}
@@ -253,11 +271,21 @@ episode we record $\dv$ over the year, the mean and RMS distance from $L_1$,
 and whether the spacecraft was kept for the full year.
 
 \paragraph{Test protocol.}
-During training and model selection, agents are only ever evaluated on seeds
-0--4. All results in this paper use seeds 100--119, which are never touched
-until the final evaluation. Because the seed fixes every random draw, all
-controllers meet exactly the same navigation errors, thrust errors and
-disturbances, draw for draw.
+Training episodes are generated from the training seed (environment seeds
+0--11 over all runs), and checkpoint selection during training scores the
+agents on seeds 0--4 only. The tables use seeds 100--119, which no agent was
+trained or selected on. They were not untouched, however: the study ran in
+nine phases, and the test-seed results of one phase guided the design of the
+next. For example, the range of classical position scales $r_\text{ref}$ was
+widened after the DR-PPO test results had been seen
+(Section~\ref{sec:mismatch}), and the later RL families were designed in
+response to earlier test results. The test seeds are therefore a development
+set rather than a clean hold-out. For this reason every frontier claim was
+re-checked on 100 fresh seeds (200--299) that played no part in any decision,
+and any further search of classical designs was screened on separate seeds
+(300--319) before flying the fresh ones (Sections~\ref{sec:phase8}--\ref{sec:moon}).
+Because the seed fixes every random draw, all controllers meet exactly the
+same navigation errors, thrust errors and disturbances, draw for draw.
 
 \paragraph{Simplifications.}
 Real $L_1$ missions fly halo or Lissajous orbits around the point rather than
@@ -286,8 +314,13 @@ with $r_\text{ref} = 1000$~km, $v_\text{ref} = 1$~m/s and $u_\text{ref} =
 10^{-6}$~m/s$^2$, and vary the single fuel weight $\rho$: a larger $\rho$ means
 less thrust and looser tracking. The controller is $\mathbf{u}_k = -K
 \hat{\mathbf{x}}_k$, applied directly to the noisy estimate $\hat{\mathbf{x}}_k$
-without a filter. As a reference we use $\rho = 3$, the cheapest recovery in an
-initial sweep.
+without a filter. As the reference design for the nominal problem
+(Sections~\ref{sec:lqrsweep}--\ref{sec:robust}) we use
+$\rho = 3$, the cheapest recovery in an initial sweep of the nominal problem.
+From Section~\ref{sec:mismatch} on, the single-design reference rows use
+$\rho = 1$ (plain Bryson's rule, the controllers' default), because $\rho = 3$
+was tuned to the nominal problem and the mismatch comparisons rest on full
+sweeps over $\rho$ and $r_\text{ref}$, not on one design.
 
 \subsection{Disturbance-aware classical controllers}
 \label{sec:lqi}
@@ -308,12 +341,39 @@ state the linear model can hold against $\hat{\mathbf{d}}$,
 \quad\text{s.t.}\quad (A_d - I)\mathbf{x} + B_d(\mathbf{u} + \hat{\mathbf{d}}) = 0,
 \end{equation}
 and applies $\mathbf{u} = \mathbf{u}_{ss} - K(\hat{\mathbf{x}} - \mathbf{x}_{ss})$,
-as in offset-free model predictive control \cite{pannocchia2003}. With a large
+as in offset-free model predictive control \cite{pannocchia2003}. The filter's
+Riccati equation is badly scaled in nondimensional units; we solve it after a
+diagonal change of variables (relative residual $\ricBalRes$). The first
+version of this study solved it unscaled, which leaves a relative residual of
+$\ricLegBias$ for Bias-LQR and $\ricLegHarm$ for Harmonic-LQR (below); every
+classical design in this paper was flown again with the scaled solve. The
+residual agents of Sections~\ref{sec:phase8} and~\ref{sec:moon} were trained
+on a base with the unscaled solve and keep it, since that is the controller
+they learned to correct. With a large
 $\rho$ it parks where gravity alone balances the force. All three classical
 families keep the nominal CR3BP model. Under strong mismatch the tightest
 tracking of the $r_\text{ref} = 1000$~km design is limited by the velocity
 weight rather than by $\rho$, so we sweep $r_\text{ref} \in \{1000, 100,
 10\}$~km as well, \mmDesigns\ designs in total.
+
+The classical designs have no thrust limit, while the agents' action map
+(Section~\ref{sec:env}) is capped at $10^{-6}$~m/s$^2$. To see whether this
+asymmetry matters, we flew every classical design on the fuel--accuracy envelope
+of each comparison in this paper again, once as before and once capped at the
+agents' limit (\texttt{scripts/23}; \tlComparisons\ comparisons, 20 seeds each).
+While holding it does not matter: \tlHoldOver\ of the \tlHoldN\ envelope designs
+ever exceed the limit, all under the Moon, with a peak of \tlHoldPeak~m/s$^2$
+on at most \tlHoldDaysMax\,\% of the days, and capping them changes $\dv$ by at
+most \tlHoldDvMax\,\% and the mean distance by at most \tlHoldDistMax\,\%. In
+recovery from 1000~km it does: \tlAcqOver\ of \tlAcqN\ envelope designs exceed
+the limit, by up to \tlAcqPeakX$\times$ in the first days, and capped they
+spend up to \tlAcqDvMin\,\% less fuel but stay farther away (median
+$+\tlAcqDistMed$\,\% in mean distance), since they return more slowly. The
+recovery finding that no agent reaches the classical frontier still holds
+against the capped designs in \tlRecDomCapped\ of \tlRecCases\ RL cases; the
+\tlRecLost\ exceptions are residual agents, whose base controller is capped
+together with the correction. Recovery comparisons are therefore between an
+uncapped classical controller and capped agents, and favour the classical side.
 
 For the Moon (Section~\ref{sec:moon}) we add the textbook fix for a disturbance
 of known frequency, the internal model principle \cite{francis1976}.
@@ -329,6 +389,7 @@ steady states. Without oscillators it is exactly Bias-LQR (a unit test checks
 this).
 
 \subsection{Reinforcement learning environment}
+\label{sec:env}
 
 The RL agents fly the same simulator through a Gymnasium interface. The
 observation has 8 values computed from the noisy estimate: position in units of
@@ -340,16 +401,16 @@ The reward per day is
 r_k = 1 - w_\text{pos}\log_{10}\!\left(1 + \frac{d_k}{1~\text{km}}\right)
 - w_\text{fuel}\,\frac{\dv_k}{1~\text{m/s}} - 100\cdot\mathbb{1}[\text{lost}],
 \end{equation}
-with $d_k$ the distance from $L_1$, $w_\text{pos} = \wPos$ and $w_\text{fuel} =
-\wFuel$. Training episodes start at a random offset of up to 1000~km with a
+with $d_k$ the distance from $L_1$, $w_\text{pos} = \wPos$ (every agent except
+DQN run~1, which used \dqnOneWPos) and $w_\text{fuel} = \wFuel$. Training episodes start at a random offset of up to 1000~km with a
 small random velocity, so both holding and recovery are learned.
 
 \paragraph{DQN (discrete thrust).}
 DQN \cite{mnih2015} chooses each day one of 25 actions: coast, or thrust in one
 of 8 directions at $10^{-8}$, $10^{-7}$ or $10^{-6}$~m/s$^2$. We trained two
 runs of \dqnSteps\ steps; run~2 uses a lower learning rate, slower target
-updates and a stronger distance penalty after run~1 became unstable late in
-training.
+updates and a stronger distance penalty ($w_\text{pos} = \dqnTwoWPos$ instead of
+\dqnOneWPos) after run~1 became unstable late in training.
 
 \paragraph{PPO (continuous thrust).}
 PPO \cite{schulman2017} outputs a two-dimensional action $\mathbf{a}$ with
@@ -360,7 +421,7 @@ $\lVert\mathbf{a}\rVert \leq 1$, which is mapped to thrust by
 \label{eq:actionmap}
 \end{equation}
 the same limit as DQN's largest action. With the plain linear map ($p = 1$),
-the holding thrust LQR uses (about $2\times10^{-9}$~m/s$^2$) corresponds to an
+the holding thrust LQR uses (median $\thrLqrMedian$~m/s$^2$) corresponds to an
 action of norm $\linearActionForHold$, a value the Gaussian policy struggles to
 output precisely. With the cubic map ($p = 3$) the same thrust needs
 $\lVert\mathbf{a}\rVert \approx \cubicActionForHold$, while the full thrust is
@@ -410,6 +471,7 @@ $\gamma$ & 0.99 & $\gamma$ & 0.99 \\
 \section{Results}
 
 \subsection{The LQR fuel--accuracy trade-off}
+\label{sec:lqrsweep}
 
 Sweeping $\rho$ over \rhoDecades\ orders of magnitude (Fig.~\ref{fig:pareto})
 shows the trade-off the agents must beat. While holding, LQR spends
@@ -433,7 +495,10 @@ mode keeps growing while the controller waits.
 Table~\ref{tab:main} summarises the test results. Every learned controller
 keeps the spacecraft in every test episode, so the question is purely one of
 fuel and accuracy. DQN needs \dqnRatioMin--\dqnRatioMax$\times$ the fuel of
-LQR. PPO with the cubic map spends \cubHoldDv~m/s while holding, much closer to
+LQR ($\rho = 3$) over its two runs and both scenarios. Both runs used training
+seed 0 and differ in their hyperparameters, so unlike the PPO results below
+this range carries no seed-to-seed variation and should be read as a
+single-seed result. PPO with the cubic map spends \cubHoldDv~m/s while holding, much closer to
 LQR's \lqrHoldDv~m/s, and the linear map lies in between.
 
 \begin{table}[t]
@@ -487,7 +552,7 @@ the cubic-map agent needs \cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the
 same accuracy (mean \cubHoldRatio), the linear map \linHoldRatio. In recovery,
 the cubic agent needs \cubAcqRatioMin--\cubAcqRatioMax$\times$ or is dominated.
 \textbf{No model, in any training seed or scenario, reaches the LQR curve:
-LQR is Pareto-optimal on this problem.}
+among the controllers tested, LQR alone is on the Pareto front.}
 
 \subsection{Why the gap shrank: the action representation}
 
@@ -515,6 +580,7 @@ improved the selection score again; with the linear map the best checkpoints
 came late (\linBestMin--\linBestMax\ steps).
 
 \subsection{Robustness outside the training conditions}
+\label{sec:robust}
 
 All controllers were trained or tuned with the nominal error model and offsets
 of at most 1000~km. We pushed them beyond this on the test seeds
@@ -699,6 +765,31 @@ classical design in our sweep reaches more cheaply. In recovery the residual
 costs fuel instead: \peResAcqMin--\peResAcqMax$\times$ the envelope, dominated in
 \peResAcqDom\ of \peResAcqOf\ cases.
 
+\paragraph{What was kept: a lightly trained residual.} Every RES-PPO model is
+its first checkpoint, after \resCkBestStep\ of \resCkTotalSteps\ training steps.
+The selection score was highest there (\resCkFirstMin--\resCkFirstMax) and fell
+as training went on, to \resCkLastMin--\resCkLastMax\ at the end
+(Fig.~\ref{fig:rescheck}); the base alone, with a zero residual, scores higher
+still (\resCkBase). The reason is a mismatch between the training reward and the
+selection score: over a one-year episode the reward weighs distance about
+\resCkWeightRatio\ times more heavily, relative to fuel, than the score does.
+Training therefore pushes the agent towards tighter and costlier tracking, which
+the score penalises, and the checkpoint closest to the base wins. The residual
+results below are thus those of a correction trained for \resCkPctTrained\,\% of its
+budget that shifts its base along the frontier towards tighter tracking, not of
+a converged policy. A reward matched to the selection score might behave
+differently; we did not test it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{paper_res_checkpoints}
+\caption{Model-selection score (seeds 0--4, higher is better) of every
+checkpoint of the residual agents, five training seeds each. Both families
+keep their first checkpoint (dots); the dashed line is the base controller
+alone (zero residual action), flown the same way.}
+\label{fig:rescheck}
+\end{figure}
+
 \paragraph{Confirmation on fresh seeds.} Margins below one per cent need
 care, so we re-tested the holding claim on 100 new seeds (200--299) against a
 denser grid of 570 Bias-LQR and LQI designs per severity ($r_\text{ref} \in
@@ -757,28 +848,69 @@ classical design dominates.}
 
 \paragraph{The architecture was the problem.} LSTM-PPO uses less fuel than
 DR-PPO with the same training seed in \lsPertWin\ of \lsPertCases\ cases with
-SRP ($k \ge 0.5$), \lsHoldSaveMin--\lsHoldSaveMax\,\% less while holding, and
+SRP ($k \ge 0.5$), \lsHoldSaveMin--\lsHoldSaveMax\,\% less while holding on
+average over the training seeds (\lsHoldSaveCaseMin--\lsHoldSaveCaseMax\,\% in
+the individual seed/severity cases), and
 in \lsWinCases\ of \lsCases\ cases overall. While holding with SRP it is
-the first \emph{purely learned} controller that reaches the classical
-frontier: \lsNondom\ of \lsNondomOf\ seed/severity cases are not dominated by
-any classical design, and at $k \ge 1$ its $\dv$ lies
-\lsEnvMin--\lsEnvMax$\times$ the classical envelope, holding within
-\lsHoldDistMax~km. The information MEM-PPO failed to use was therefore in the
-observations; a recurrent network extracts it, a stacked window with the same
-budget did not. Two limits remain. Without SRP ($k = 0$) memory costs fuel:
+the first \emph{purely learned} controller that comes close to the classical
+frontier: on the test seeds \lsNondom\ of \lsNondomOf\ seed/severity cases are not
+dominated by any of the \mmDesigns\ phase-7 designs, and at $k \ge 1$ its $\dv$ lies
+\lsEnvMin--\lsEnvMax$\times$ that envelope, holding within \lsHoldDistMax~km. The
+information MEM-PPO failed to use was therefore in the observations; a recurrent
+network extracts it, a stacked window with the same budget did not.
+
+\paragraph{On the frontier, or just below it?} Those test-seed numbers do not
+settle whether LSTM-PPO reaches the frontier, so we re-checked it as for the
+Moon (Section~\ref{sec:moon}), with the seeds kept apart
+(\texttt{scripts/24}). A dense classical grid (\lcGrid\ Bias-LQR and LQI designs
+per severity, now including the Bias-LQR filter's random walk
+step $\sigma_d \in [2\times10^{-11}, 5\times10^{-9}]$~m/s$^2$ per day and three LQI integral
+times) was screened on seeds \lcScreenFirst--\lcScreenLast, used nowhere else;
+the \lcKeptMin--\lcKeptMax\ designs per severity near the screening envelope and
+the agents then flew the 100 fresh seeds 200--299, together with the
+\lcConfDesigns\ phase-8 confirmation designs per severity. Neither the test
+seeds nor the fresh seeds chose a design. Table~\ref{tab:lstm-check} gives the
+result per training seed, with a paired bootstrap over the fresh seeds
+(\lcBoot\ resamples). Against the confirmation designs alone (filter random
+walk at its default $2\times10^{-10}$~m/s$^2$ per day), \lcNondomDefault\ of
+\lcCases\ cases are not dominated (\lcNondomDefaultKone\ of \lcCasesKone\ at
+$k \ge 1$, \lcNondomDefaultKhalf\ of 5 at $k = 0.5$). With the filter's random walk tuned, \lcNondom\ of
+\lcCases\ are: LSTM-PPO lies \lcEnvMin--\lcEnvMax$\times$ the classical envelope
+(at most \lcEnvKoneMax$\times$ at $k \ge 1$), every bootstrap interval lies
+above 1, and the dominating designs mostly use $\sigma_d$ =
+\lcWalkTop~m/s$^2$ per day. As with the Moon, the classical side closes the gap once
+its filter is tuned. LSTM-PPO is therefore close to the frontier, within
+\lcSaveMinPct--\lcSaveMaxPct\,\%, but not on it.
+
+\begin{table}[t]
+\centering
+\caption{LSTM-PPO while holding with SRP on fresh seeds 200--299: fuel and mean
+distance per training seed, $\dv$ divided by the classical envelope at the same
+distance with a 95\,\% paired-bootstrap interval, and whether a classical
+design dominates it. ``Default filter'': the \lcConfDesigns\ phase-8
+confirmation designs per severity ($\sigma_d = 2\times10^{-10}$~m/s$^2$ per day);
+``tuned filter'': these plus the designs kept from the screening on seeds
+\lcScreenFirst--\lcScreenLast\ (\texttt{scripts/24}).}
+\label{tab:lstm-check}
+\small
+\input{generated/tab_lstm_check}
+\end{table}
+
+Two further limits remain. Without SRP ($k = 0$) memory costs fuel:
 LSTM-PPO spends \lsKzeroVsDr$\times$ DR-PPO's (\lsKzeroDv~m/s per year), so it
 has not learned that ``no force'' is also an answer. In recovery it is
 dominated in \lsAcqDom\ of \lsAcqOf\ cases, like every agent before it. As for
-RES-PPO, reaching the frontier is not moving it: LSTM-PPO learned to do what
-the Kalman filter does, not something better.
+RES-PPO, coming close to the frontier is not moving it: LSTM-PPO learned to
+do what the Kalman filter does, slightly less well than a tuned one.
 
-\subsection{The Moon: a disturbance that is not a bias}
+\subsection{The Moon: a disturbance that is not only a bias}
 \label{sec:moon}
 
 Under SRP the classical side stayed on the frontier because a constant-force
 estimator captures an almost constant push. The Moon (Section~\ref{sec:mismatch-model})
-is different: near $L_1$ its tidal pull oscillates with half the synodic
-period and is larger than SRP. We fly two conditions, the CR3BP plus the Moon
+is different: near $L_1$ its tidal pull adds a constant part
+\moonDcSrp\ times SRP and, on top of it, an oscillation with mostly half the
+synodic period that a constant-force estimator cannot follow. We fly two conditions, the CR3BP plus the Moon
 (``Moon'') and $k = 1$ plus the Moon, on the test seeds. No controller of
 Sections~\ref{sec:mismatch}--\ref{sec:phase8} was designed or trained with
 the Moon. The classical side is swept as before (\moDesigns\ designs over
@@ -815,11 +947,17 @@ observations is informative about a force that changes within days. LSTM-PPO,
 the best agent under SRP, spends \lsMoonAll$\times$: it learned to estimate the
 force it was trained on, not unmodelled forces in general.
 
-\paragraph{Agents trained with the Moon.} RES-PPO-M is not dominated by the
+\paragraph{Agents trained with the Moon.} RES-PPO-M, like RES-PPO, is its
+\resmCkBestStep\ checkpoint in every seed: its selection score fell from
+\resmCkFirstMin--\resmCkFirstMax\ there to \resmCkLastMin--\resmCkLastMax\ at
+the end of training, and its Harmonic-LQR base alone scores \resmCkBase\
+(Fig.~\ref{fig:rescheck}). It is not dominated by the
 coarse sweep in any holding case, but a dense search of Harmonic-LQR and
 Bias-LQR (\moDenseDesigns\ more designs per condition, $r_\text{ref}$ from 10
 to 1000~km $\times$ 41 values of $\rho$) puts all its seeds at
-\moResmEnvMin--\moResmEnvMax$\times$ the envelope. DR-PPO-M, learning from
+\moResmEnvMin--\moResmEnvMax$\times$ the envelope (\moResmDenseNd\ of its
+\moResmDenseOf\ seed/condition cases without a single dominating design; at
+$k = 1$ + Moon the filter search below settles them). DR-PPO-M, learning from
 scratch, spends \moDrmAgnMin--\moDrmAgnMax$\times$ the fuel of the best
 Moon-agnostic classical design of that sweep at equal accuracy at $k = 1$,
 i.e.\ it learned from data what the agnostic designs miss. After the dense
@@ -842,11 +980,11 @@ plus every design of the earlier sweeps: \kThreeDesigns\ designs. To keep the
 fresh seeds clean, every design was first screened on \kThreeNScreen\ seeds
 (300--309) used nowhere else; the \kThreeFinal\ designs within
 \kThreeMargin\,\% of the screening envelope (of all families, or of the
-Moon-agnostic ones) then flew the fresh and the test seeds. For
-$\sigma_d \le 10^{-10}$~m/s$^2$ the filter's Riccati equation, badly scaled in
-nondimensional units, could not be solved as written; we solve the same
-equation in scaled coordinates (relative residual $\sim 10^{-10}$), and
-\kThreeFailed\ designs failed.
+Moon-agnostic ones) then flew the fresh and the test seeds. The new grid uses
+the scaled Riccati solve of Section~\ref{sec:lqi} (the unscaled one fails for
+$\sigma_d \le 10^{-10}$~m/s$^2$), and \kThreeFailed\ designs failed; the
+designs carried over from the earlier sweeps entered this search with the
+unscaled solve they had at the time, as extra candidates.
 
 The result (Table~\ref{tab:k3}) withdraws the earlier claim. A faster
 Harmonic-LQR filter, with $\sigma_d$ between $\kThreeBwBestMin$ and
@@ -892,7 +1030,9 @@ amplitudes of $10^5$~km and about four impulsive burns a year
 \cite{roberts2011}, while our controllers hold the point itself with a small
 daily thrust in a planar model. What the comparison can show is the order of
 magnitude, and it agrees. The flown missions spend
-\msFlownMin--\msFlownMax~m/s per year. Our cheapest classical design spends
+\msFlownMin--\msFlownMax~m/s per year; the upper value is JWST's conservative
+pre-launch budget \cite{dichmann2014}, while the flown $L_1$ missions spent
+from \msFlownMin\ to just over \msLowerBoundDv~m/s \cite{dunham2001,roberts2011}. Our cheapest classical design spends
 \msLooseDv~m/s while drifting a mean \msLooseDist~km towards the SRP-shifted
 equilibrium; staying within 10~km of $L_1$ costs \msTightDv~m/s, most of it to
 cancel the SRP push that a real halo orbit simply absorbs into its shape. The
@@ -910,9 +1050,11 @@ in our model, is cheap compared with burns months apart.
 \begin{table}[t]
 \centering
 \caption{Yearly station-keeping $\dv$ of flown missions and of this work at
-$k = 1$, without and with the Moon (holding, test seeds). $^{*}$Derived: average burn size $\times$ four
-burns a year (SOHO 0.09, WIND 0.17~m/s per burn), or the planned 25.5~m/s over
-10.5 years (JWST). Different tasks: compare orders of magnitude only.}
+$k = 1$, without and with the Moon (holding, test seeds). $^{*}$Derived: average
+burn size $\times$ four burns a year (\msDerivedNote; Roberts reports about
+1~m/s per year for ACE and WIND). $^{+}$Reported as ``just over'' this value.
+$^{\dagger}$Conservative pre-launch budget, not $\dv$ actually spent.
+Different tasks: compare orders of magnitude only.}
 \label{tab:missions}
 \small
 \input{generated/tab_missions}
@@ -925,8 +1067,10 @@ burns a year (SOHO 0.09, WIND 0.17~m/s per burn), or the planned 25.5~m/s over
 Near $L_1$ the deviations stay below about a thousand kilometres, where the
 linearised dynamics are an excellent approximation of the true ones. For
 linear dynamics and a quadratic cost, LQR is the optimal state-feedback
-controller, and its gain is computed exactly rather than learned from noisy
-returns. An RL agent has to rediscover this linear law from samples, through a
+controller for a known state, and its gain is computed exactly rather than
+learned from noisy returns. With our noisy estimates even LQR is not optimal
+(that would be LQG, LQR plus a Kalman filter); that a filterless LQR is still
+not beaten makes the result stronger, not weaker. An RL agent has to rediscover this linear law from samples, through a
 reward that only approximates the fuel--accuracy trade-off, and its small
 imperfections show up as occasional large thrusts. The setting most
 favourable to RL is the strongly nonlinear one, with large offsets near the
@@ -941,7 +1085,7 @@ easy to output.
 
 \paragraph{Single runs can mislead.}
 Two of our first-run conclusions did not survive retraining: the fuel ratio
-(``1.6$\times$ LQR while holding'' for seed 0 becomes
+(\cubSeedZeroHoldRatio$\times$ LQR while holding for training seed 0, but
 \cubRatioMin--\cubRatioMax$\times$ across seeds) and the advantage under the
 thrust limit, which disappeared entirely. This matches the warnings of
 Henderson et~al.\ \cite{henderson2018} and Agarwal et~al.\ \cite{agarwal2021}.
@@ -953,13 +1097,14 @@ Plain LQR, tuned for the CR3BP, does degrade under SRP, and a domain-randomised
 policy is the more robust of the two out of the box. But the classical answer
 to an unmodelled constant force (integral action or a disturbance estimator)
 is decades old and only a few lines of code, and with it the classical
-controllers stay Pareto-optimal. The setting in which we would expect RL to
+controllers stay on the Pareto front of everything we tested. The setting in which we would expect RL to
 gain is one where the missing physics cannot be summarised as a slowly
 varying bias, or where it can only be inferred from a history of
 observations. That calls for a recurrent or history-based policy. A stacked observation
 window failed (Section~\ref{sec:phase8}), but a recurrent policy succeeded:
-LSTM-PPO learned to do what the Kalman filter does and reached the frontier
-without any classical help (Section~\ref{sec:lstm}). Keeping the classical
+LSTM-PPO learned to do what the Kalman filter does and came within
+\lcSaveMinPct--\lcSaveMaxPct\,\% of the frontier without any classical help,
+although a tuned filter still dominates it (Section~\ref{sec:lstm}). Keeping the classical
 estimator and letting RL correct its output also works. The residual agent matches the
 classical frontier, which is a useful practical result (a learned correction
 on a trusted classical controller is easy to certify, since a zero action
@@ -970,7 +1115,11 @@ control here.
 anticipated, and it partly confirms it. Against classical controllers that do
 not model the Moon, an agent trained with it saves
 \kThreeAgnSaveMin--\kThreeAgnSaveMax\,\% of the fuel at
-equal accuracy, without anyone writing down the Moon's frequency. But the
+equal accuracy while holding, without anyone writing down the Moon's frequency.
+In recovery the advantage disappears: DR-PPO-M needs
+\moDrmRecAgnMin--\moDrmRecAgnMax$\times$ the fuel of the best Moon-agnostic
+design at its accuracy (coarse sweep, $k = 1$ + Moon), more than it in
+\moDrmRecAgnAbove\ training seeds. But the
 classical engineer who does write it down (Harmonic-LQR, a few dozen lines)
 and tunes its filter gets back to the frontier: no RL seed is meaningfully
 below it. Our reading is that RL's advantage here is the cost of
@@ -983,34 +1132,42 @@ The problem is planar and holds the point itself, not a halo or Lissajous
 orbit, so the absolute $\dv$ values can be compared with real missions only in
 order of magnitude (Section~\ref{sec:missions}).
 Thrust is a small continuous push updated daily, rather than impulsive
-manoeuvres weeks apart. The unmodelled physics
+manoeuvres weeks apart. The agents' thrust is capped, the classical designs'
+is not; this is immaterial while holding but favours the classical side in
+recovery (Section~\ref{sec:lqi}). The unmodelled physics
 is limited to the eccentricity, SRP and a circular, coplanar Moon; the
 planets, the Moon's inclination and eccentricity, and a full ephemeris model
 are not included, and the SRP area-to-mass ratio is an assumption. The RL reward and the LQR cost are different
 functions, which is why we compare on the measured fuel--accuracy plane
-instead. Finally, we tuned the RL hyperparameters only lightly; better tuning
+instead; for the residual agents this mismatch decided model selection: they
+are their \resCkBestStep-step checkpoints, because the selection score weighs
+distance about \resCkWeightRatio\ times less than their reward does
+(Section~\ref{sec:phase8}). Finally, we tuned the RL hyperparameters only lightly; better tuning
 could narrow the gap, but the agents would still have to beat a controller that
-is optimal for the linearised problem.
+is optimal for the linearised problem with a known state (and an LQG baseline,
+which we did not fly, would be stronger still under noise).
 
 % ===========================================================================
 \section{Conclusion}
 
-On station-keeping at the Sun--Earth $L_1$ point, a classical LQR controller
-remains Pareto-optimal on fuel and accuracy against DQN and PPO agents trained
-on identical physics and errors. Most of the initial gap between DQN and LQR
+On station-keeping at the Sun--Earth $L_1$ point, a classical LQR controller,
+even without a state filter, is not beaten on fuel and accuracy by DQN and PPO
+agents trained on identical physics and errors. Most of the initial gap between DQN and LQR
 came from the coarse discrete action set: with a continuous action and a cubic
 thrust map, PPO reaches the right thrust scale and needs
-\cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the same accuracy instead of
-\dqnRatioMin--\dqnRatioMax$\times$. When solar radiation pressure, which the
+\cubRatioMin--\cubRatioMax$\times$ LQR's fuel at the same accuracy, against
+\dqnRatioMin--\dqnRatioMax$\times$ for DQN (one training seed, against LQR
+with $\rho = 3$). When solar radiation pressure, which the
 controllers do not model, is added, plain LQR degrades and a domain-randomised
 PPO agent comes within \mmDrHoldMin--\mmDrHoldMax$\times$ of the best classical
 fuel. Classical controllers with integral action or a disturbance estimator
 still dominate it, and Earth's eccentricity has almost no effect on holding the
 point. A residual PPO correction on that estimator reaches, but does not
-meaningfully move, the classical frontier, and so does a recurrent PPO agent
-without a classical base. Under the Moon's periodic pull,
-PPO trained with the Moon beats, while holding, every classical design that
-does not model it, but a classical design that models the Moon and has its
+meaningfully move, the classical frontier. A recurrent PPO agent without a
+classical base comes within \lcSaveMinPct--\lcSaveMaxPct\,\% of it on fresh
+seeds but is dominated once the classical filter's process noise is tuned. Under the Moon's periodic pull,
+PPO trained with the Moon beats, while holding (not in recovery), every
+classical design that does not model it, but a classical design that models the Moon and has its
 filter tuned dominates \kThreeFreshDomWord\ of five training seeds and matches
 the remaining one.
 Natural next steps are halo-orbit

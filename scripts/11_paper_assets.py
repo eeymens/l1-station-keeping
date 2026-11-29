@@ -1,7 +1,8 @@
 """Phase 6: every number and table in the paper, generated from the results.
 
-Nothing in paper/main.tex is typed by hand: this script reads the raw CSVs in
-experiments/ (written by scripts 05, 07, 09, 10, 12, 13 and 14), recomputes the few
+Every result quoted in paper/main.tex comes from here (paper/README.md lists the
+few inputs and settings that are typed by hand): this script reads the raw
+results in experiments/ (written by scripts 02-05, 07, 09, 10, 12-24), recomputes the few
 quantities that need a simulation (thrust statistics, the unstable mode's pull,
 the Lagrange-point table), and writes
 
@@ -76,6 +77,7 @@ def mean_of(rows, key, kept_only=True):
 
 
 macros = {}
+values = {}          # unrounded numbers shared between the sections below
 
 
 def macro(name, value):
@@ -124,6 +126,50 @@ Point & Distance from Earth & Unstable eigenvalue $\lambda$ & $e$-folding time \
 """ + "\n".join(lines) + r"""
 \bottomrule
 \end{tabular}""")
+
+    # Audit Ö4: mu uses the Earth's mass alone; the Earth-Moon barycentre value
+    from cr3bp.constants import MU_SUN_EARTH_MOON
+    from cr3bp.perturbations import Q_MOON
+    pe = lagrange_points(MU_SUN_EARTH_MOON)["L1"]
+    st_e = stability(pe, MU_SUN_EARTH_MOON)
+    macro("muSEM", sci(MU_SUN_EARTH_MOON, 5))
+    macro("lOneShiftEmbKm", f"{(1 - MU_SUN_EARTH_MOON - pe[0]) * AU_KM - l1[1]:,.0f}"
+          .replace(",", "{,}"))
+    macro("lambdaEmbRel", sci(abs(st_e["growth_rate"] / l1[2] - 1), 1))
+    macro("qMoon", num(Q_MOON, 4))
+    macro("qMoonPct", num(100 * Q_MOON, 1))
+    from cr3bp.perturbations import EARTH_MOON_KM, SYNODIC_MONTH_DAYS
+    macro("earthMoonKm", f"{EARTH_MOON_KM:,.0f}".replace(",", r"\,"))
+    macro("synodicDays", num(SYNODIC_MONTH_DAYS, 2))
+
+    # integrator validation and the escape example (scripts/02, 03)
+    jv = json.loads((EXP / "jacobi_validation.json").read_text())
+    macro("jacobiDrift", sci(jv["dop853_max_rel_jacobi_drift_10y"], 1))
+    macro("rkOrder", num(jv["rk4_order"], 2))
+    esc = json.loads((EXP / "l1_escape.json").read_text())
+    macro("escapeOffsetM", f"{esc['offset_m']:.0f}")
+
+    # Audit Ö5: the Moon's tidal pull at L1 over one synodic month
+    from cr3bp.constants import ACCEL_UNIT_MPS2
+    from cr3bp.perturbations import Perturbation, moon_tidal_accel
+    th = np.linspace(0.0, 2 * np.pi, 20000, endpoint=False)
+    acc = np.array([moon_tidal_accel(pts["L1"][0] - earth_x, 0.0, mu, t)
+                    for t in th]) * ACCEL_UNIT_MPS2
+    mag = np.hypot(*acc.T)
+    dc = float(np.hypot(*acc.mean(0)))
+    macro("moonDc", sci(dc, 3))
+    macro("moonDcSrp", num(dc / Perturbation.from_k(1.0).srp_mps2, 1))
+    macro("moonMagMean", sci(mag.mean(), 2))
+    macro("moonPeak", sci(mag.max(), 2))
+
+    # Kalman-filter Riccati solve of Bias-LQR / Harmonic-LQR (rho = 1, default sigma_d)
+    from cr3bp.control import BiasLQRController, HarmonicLQRController
+    macro("ricBalRes", sci(max(c(rho=1.0, riccati="balanced").riccati_info["residual"]
+                               for c in (BiasLQRController, HarmonicLQRController)), 1))
+    macro("ricLegBias", sci(BiasLQRController(rho=1.0, riccati="legacy")
+                            .riccati_info["residual"], 1))
+    macro("ricLegHarm", sci(HarmonicLQRController(rho=1.0, riccati="legacy")
+                            .riccati_info["residual"], 1))
 
     # Pull of the unstable mode at a given offset: ~ lambda^2 r (dimensional).
     lam_s = l1[2] / (TIME_UNIT_DAYS * 86_400.0)               # 1/s
@@ -181,6 +227,7 @@ def comparison():
     lqr = single("LQR rho=3")
     dqn = single("DQN (dqn_l1_run2)")
     macro("lqrHoldDv", num(lqr[0], 3))
+    values["lqr_hold_dv"] = lqr[0]
     macro("lqrHoldDist", num(lqr[1], 2))
     macro("lqrAcqDv", num(lqr[3], 2))
     macro("lqrAcqDist", f"{lqr[4]:.0f}")
@@ -293,6 +340,9 @@ def ratios():
         lines.append(rf"{config} & mean $\pm$ std & ${m:.2f} \pm {s:.2f}$ & -- & \\")
     hold = [float(per[(n, "holding")]["lqr_ratio"]) for n in CUBIC]
     macro("cubRatioMin", num(min(hold), 1))
+    macro("cubSeedZeroHoldRatio", num(next(float(r["lqr_ratio"]) for r in load("seed_study.csv")
+                                           if r["model"] == "ppo_l1"
+                                           and r["scenario"] == "holding"), 2))
     macro("cubRatioMax", num(max(hold), 1))
     acqr = [float(per[(n, "acquisition")]["lqr_ratio"]) for n in CUBIC
             if per[(n, "acquisition")]["vs_lqr_branch"] == "inside"]
@@ -464,6 +514,9 @@ def hyperparameters():
     macro("dqnSteps", f"{dqn['train']['steps'] / 1e6:.0f}M")
     macro("ppoEnvs", str(ppo["train"]["n_envs"]))
     macro("wPos", str(ppo["train"]["w_pos"]))
+    macro("dqnTwoWPos", str(dqn["train"]["w_pos"]))
+    macro("dqnOneWPos", str(json.loads((ROOT / "models" / "dqn_l1.json").read_text())
+                            ["train"]["w_pos"]))
     macro("wFuel", f"{ppo['train']['w_fuel']:g}")
 
 
@@ -494,6 +547,7 @@ def mismatch():
     macro("srpAccel", sci(SRP_DEFAULT_MPS2, 2))
     macro("srpPctLimit", f"{100 * SRP_DEFAULT_MPS2 / 1e-6:.0f}")
     macro("srpDvYear", num(SRP_DEFAULT_MPS2 * 365.25 * 86400, 1))
+    macro("srpOverLqrHold", f"{SRP_DEFAULT_MPS2 * 365.25 * 86400 / values['lqr_hold_dv']:.0f}")
     macro("srpShiftKm", f"{abs(shift_km):.0f}")
 
     rows = load("model_mismatch.csv")
@@ -635,7 +689,12 @@ def _plain_log(ax, axis="both"):
     fmt = FuncFormatter(lambda v, _: f"{v:g}")
     axes = {"x": [ax.xaxis], "y": [ax.yaxis], "both": [ax.xaxis, ax.yaxis]}[axis]
     for a in axes:
-        a.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+        # label 1-2-5 per decade only on short axes: on wide ones the labels
+        # collide ("50100", audit), so thin them to 1-3 or 1 per decade
+        lo, hi = (ax.get_xlim() if a is ax.xaxis else ax.get_ylim())
+        span = np.log10(hi / lo) if lo > 0 and hi > lo else 1.0
+        subs = (1.0, 2.0, 5.0) if span <= 1.7 else (1.0, 3.0) if span <= 2.6 else (1.0,)
+        a.set_major_locator(LogLocator(base=10, subs=subs))
         a.set_major_formatter(fmt)
         a.set_minor_formatter(NullFormatter())
 
@@ -946,6 +1005,9 @@ def lstm():
     hold = [f(one(rows, "LSTM-PPO", k, "holding", "mean"), "vs_dr_ppo") for k in pert]
     macro("lsHoldSaveMin", f"{100 * (1 - max(hold)):.0f}")
     macro("lsHoldSaveMax", f"{100 * (1 - min(hold)):.0f}")
+    case = [f(r, "vs_dr_ppo") for k in pert for r in seeds(k, "holding")]   # audit Ö8
+    macro("lsHoldSaveCaseMin", f"{100 * (1 - max(case)):.1f}")
+    macro("lsHoldSaveCaseMax", f"{100 * (1 - min(case)):.0f}")
     macro("lsKzeroVsDr", num(f(one(rows, "LSTM-PPO", 0.0, "holding", "mean"), "vs_dr_ppo"), 1))
     macro("lsKzeroDv", num(f(one(rows, "LSTM-PPO", 0.0, "holding", "mean"), "dv_mps"), 2))
     hp = [r for k in pert for r in seeds(k, "holding")]
@@ -990,6 +1052,101 @@ $k$ & DR-PPO & MEM-PPO & LSTM-PPO & / DR-PPO & not dominated \\
 \end{tabular}""")
 
 
+def lstm_check():
+    """scripts/24 (audit Ö2, Ö11): LSTM-PPO on fresh seeds, dense classical set, bootstrap."""
+    if not (EXP / "lstm_check_agents.csv").exists():
+        return
+    run = json.loads((EXP / "lstm_check_run.json").read_text())
+    ag, fin = load("lstm_check_agents.csv"), load("lstm_check_final.csv")
+    conf = load("confirmation_classical.csv")
+    f = lambda r, k: float(r[k])  # noqa: E731
+
+    def dominated(rows, a):
+        return any(f(r, "survival") == 1 and f(r, "mean_dist_km") <= f(a, "mean_dist_km")
+                   and f(r, "dv_mps") <= f(a, "dv_mps") for r in rows)
+
+    # dominated by the scripts/14 designs alone (filter random walk at its default)
+    for a in ag:
+        a["dom_default"] = dominated([r for r in conf if f(r, "k") == f(a, "k")], a)
+    macro("lcGrid", f"{run['n_grid_per_k']:,}".replace(",", "{,}"))
+    macro("lcKeptMin", str(min(run["kept_per_k"].values())))
+    macro("lcKeptMax", str(max(run["kept_per_k"].values())))
+    macro("lcConfDesigns", str(run["n_confirmation_designs_per_k"]))
+    macro("lcScreenFirst", str(run["screen_seeds"][0]))
+    macro("lcScreenLast", str(run["screen_seeds"][1]))
+    macro("lcBoot", f"{run['n_boot']:,}".replace(",", "{,}"))
+    macro("lcCases", str(len(ag)))
+    macro("lcNondom", str(sum(f(a, "dominated") == 0 for a in ag)))
+    macro("lcNondomDefault", str(sum(not a["dom_default"] for a in ag)))
+    hi = [a for a in ag if f(a, "k") >= 1]
+    macro("lcNondomDefaultKone", str(sum(not a["dom_default"] for a in hi)))
+    macro("lcCasesKone", str(len(hi)))
+    macro("lcNondomDefaultKhalf", str(sum(not a["dom_default"] for a in ag if f(a, "k") < 1)))
+    macro("lcEnvMin", f"{min(f(a, 'envelope_ratio') for a in ag):.3f}")
+    macro("lcEnvMax", f"{max(f(a, 'envelope_ratio') for a in ag):.3f}")
+    macro("lcEnvKoneMax", f"{max(f(a, 'envelope_ratio') for a in hi):.3f}")
+    macro("lcCiLoMin", f"{min(f(a, 'ci_low') for a in ag):.3f}")
+    macro("lcPNondomMax", num(max(f(a, "p_not_dominated") for a in ag), 2))
+    macro("lcSaveMaxPct", num(100 * (max(f(a, "envelope_ratio") for a in ag) - 1), 1))
+    macro("lcSaveMinPct", num(100 * (min(f(a, "envelope_ratio") for a in ag) - 1), 1))
+    # which filter random walk the dominating designs use most
+    walks = {}
+    for a in ag:
+        for r in fin:
+            if (f(r, "k") == f(a, "k") and r["family"] == "Bias-LQR" and f(r, "survival") == 1
+                    and f(r, "mean_dist_km") <= f(a, "mean_dist_km")
+                    and f(r, "dv_mps") <= f(a, "dv_mps")):
+                walks[r["bias_walk_mps2"]] = walks.get(r["bias_walk_mps2"], 0) + 1
+    top = sorted(walks, key=walks.get, reverse=True)[:2]
+    macro("lcWalkTop", "$" + r"$ and $".join(sci(float(w), 1) for w in sorted(top, key=float))
+          + "$")
+
+    lines = []
+    for k in sorted({f(a, "k") for a in ag}):
+        for a in [a for a in ag if f(a, "k") == k]:
+            lines.append(rf"{k:g} & {a['train_seed']} & {f(a, 'dv_mps'):.3f} & "
+                         rf"{f(a, 'mean_dist_km'):.2f} & {f(a, 'envelope_ratio'):.3f} & "
+                         rf"[{f(a, 'ci_low'):.3f}, {f(a, 'ci_high'):.3f}] & "
+                         rf"{'yes' if a['dom_default'] else 'no'} & "
+                         rf"{'yes' if f(a, 'dominated') else 'no'} \\")
+        lines.append(r"\addlinespace")
+    write_table("tab_lstm_check.tex", r"""
+\begin{tabular}{llcccccc}
+\toprule
+ & & $\dv$ & dist. & $\times$ & 95\,\% CI & \multicolumn{2}{c}{dominated by} \\
+\cmidrule(lr){7-8}
+$k$ & seed & [m/s] & [km] & envelope & (bootstrap) & default filter & tuned filter \\
+\midrule
+""" + "\n".join(lines[:-1]) + r"""
+\bottomrule
+\end{tabular}""")
+
+
+def thrust_limit():
+    """scripts/23 (audit Ö7): do the uncapped classical designs exceed the agents' cap?"""
+    if not (EXP / "classical_thrust_limit_summary.json").exists():
+        return
+    t = json.loads((EXP / "classical_thrust_limit_summary.json").read_text())
+    pct = lambda v: num(100 * v, 2 if 100 * v < 0.1 else 1 if 100 * v < 10 else 0)  # noqa: E731
+    macro("tlHoldN", f"{t['n_holding']:,}".replace(",", "{,}"))
+    macro("tlHoldOver", str(t["n_over_limit_holding"]))
+    macro("tlHoldPeak", "$" + sci(t["peak_max_holding_mps2"], 2) + "$")
+    macro("tlHoldDaysMax", pct(t["share_days_over_max_holding"]))
+    macro("tlHoldDvMax", pct(t["dv_change_max_abs_holding"]))
+    macro("tlHoldDistMax", pct(t["dist_change_max_abs_holding"]))
+    macro("tlAcqN", str(t["n_acquisition"]))
+    macro("tlAcqOver", str(t["n_over_limit_acquisition"]))
+    macro("tlAcqPeakX", f"{t['peak_max_mps2'] / 1e-6:.0f}")
+    macro("tlAcqDvMin", pct(-t["dv_change_min_acquisition"]))
+    macro("tlAcqDistMed", pct(t["dist_change_median_acquisition"]))
+    macro("tlComparisons", str(t["n_comparisons"]))
+    rec = t["recovery_recheck"].values()
+    macro("tlRecCases", str(sum(r["n"] for r in rec)))
+    macro("tlRecDomFree", str(sum(r["dominated_free"] for r in rec)))
+    macro("tlRecDomCapped", str(sum(r["dominated_capped"] for r in rec)))
+    macro("tlRecLost", str(sum(len(r["lost"]) for r in rec)))
+
+
 # ---------------------------------------------------------------- 9. the Moon
 MOON_FAMS = ("DR-PPO", "MEM-PPO", "RES-PPO", "LSTM-PPO", "DR-PPO-M", "RES-PPO-M")
 AGNOSTIC = ("LQR", "LQI", "Bias-LQR")
@@ -1016,8 +1173,8 @@ def moon():
                                      for r in load("moon_frontier_designs.csv")}))
           if dense else "0")
 
-    def best_dv(c, fam_set, dist):
-        ok = [f(p, "dv_mps") for p in cls if p["condition"] == c and p["scenario"] == "holding"
+    def best_dv(c, fam_set, dist, scen="holding"):
+        ok = [f(p, "dv_mps") for p in cls if p["condition"] == c and p["scenario"] == scen
               and p["family"] in fam_set and f(p, "survival") == 1.0
               and f(p, "mean_dist_km") <= dist]
         return min(ok) if ok else float("nan")
@@ -1063,10 +1220,22 @@ def moon():
     agn = [f(r, "dv_mps") / best_dv("k=1 + Moon", AGNOSTIC, f(r, "mean_dist_km")) for r in drm]
     macro("moDrmAgnMin", num(min(agn), 2))
     macro("moDrmAgnMax", num(max(agn), 2))
+    # audit Ö8: in recovery the Moon-trained agent does not beat the agnostic designs
+    rec_drm = seeds("DR-PPO-M", "k=1 + Moon", "acquisition")
+    ragn = [f(r, "dv_mps") / best_dv("k=1 + Moon", AGNOSTIC, f(r, "mean_dist_km"), "acquisition")
+            for r in rec_drm]
+    macro("moDrmRecAgnMin", num(min(ragn), 2))
+    macro("moDrmRecAgnMax", num(max(ragn), 2))
+    n_above = sum(v > 1 for v in ragn)
+    macro("moDrmRecAgnAbove", "all" if n_above == len(ragn) else f"{n_above} of {len(ragn)}")
     resm = [r for c in conds for r in seeds("RES-PPO-M", c, "holding")]
     env = [f(dense[(r["condition"], "RES-PPO-M", r["train_seed"])], "envelope_ratio") if dense
            else f(r, "envelope_ratio") for r in resm]
     macro("moResmEnvMin", f"{min(env):.3f}")
+    nd = [f(dense[(r["condition"], "RES-PPO-M", r["train_seed"])], "dominated") == 0
+          for r in resm] if dense else []
+    macro("moResmDenseNd", str(sum(nd)))
+    macro("moResmDenseOf", str(len(nd)))
     macro("moResmEnvMax", f"{max(env):.3f}")
     if dense:
         d = [r for r in dense.values() if r["family"] == "DR-PPO-M"]
@@ -1210,11 +1379,19 @@ def missions():
         macro(f"ms{tag}LooseDist", f"{float(loose['mean_dist_km']):.0f}")
         macro(f"ms{tag}TightDv", num(f(tight), 2))
         macro(f"ms{tag}TightDist", num(float(tight["mean_dist_km"]), 1))
-    cite = {"Roberts 2003": r"\cite{roberts2003}", "Roberts 2011": r"\cite{roberts2011}",
+    cite = {"Dunham & Roberts 2001": r"\cite{dunham2001}", "Roberts 2011": r"\cite{roberts2011}",
             "Dichmann et al. 2014": r"\cite{dichmann2014}"}
+    # caption footnote: per-burn averages of the derived rows, JWST's budget
+    derived = [r for r in flown if r.get("per_burn_mps")]
+    macro("msDerivedNote", ", ".join(
+        f"{r['name']} {r['years'].replace('-', '--')}: {float(r['per_burn_mps']):.2f}"
+        for r in derived) + "~m/s per burn")
+    macro("msLowerBoundDv", num(min(f(r) for r in flown if "just over" in r["how"]), 1))
     lines = []
     for r in flown:
-        how = "" if r["how"] == "reported" else r"$^{*}$"
+        how = r"$^{*}$" if r.get("per_burn_mps") else (
+            r"$^{+}$" if "just over" in r["how"] else (r"$^{\dagger}$" if "budget" in r["how"]
+                                                       else ""))
         orbit = r["orbit"].replace("A_y ~", r"$A_y \sim$").replace(",000", r"\,000")
         lines.append(rf"{r['name']}, {r['years'].replace('-', '--')} & {cite[r['reference']]} & "
                      rf"{f(r):.2f}{how} & {orbit} \\")
@@ -1234,10 +1411,55 @@ Mission / controller & Source & $\dv$ per year [m/s] & Orbit / task \\
 \end{tabular}""")
 
 
+# ---------------------------------------------------------------- audit Ö1: residual checkpoints
+def residual_checkpoints():
+    """scripts/22: every residual model is its 50k checkpoint; scores and weights."""
+    summ = json.loads((EXP / "residual_checkpoints_summary.json").read_text())
+    rows = load("residual_checkpoints.csv")
+    for fam, tag in (("RES-PPO", "res"), ("RES-PPO-M", "resm")):
+        ms = summ[fam]
+        steps = {m["best_step"] for m in ms}
+        macro(f"{tag}CkBestStep", f"{max(steps) // 1000}k" if len(steps) == 1 else "--")
+        macro(f"{tag}CkFirstMin", num(min(m["score_first"] for m in ms), 1))
+        macro(f"{tag}CkFirstMax", num(max(m["score_first"] for m in ms), 1))
+        macro(f"{tag}CkLastMin", num(min(m["score_last"] for m in ms), 1))
+        macro(f"{tag}CkLastMax", num(max(m["score_last"] for m in ms), 1))
+        macro(f"{tag}CkBase", num(np.mean([m["base_score"] for m in ms]), 1))
+        macro(f"{tag}CkNckpt", str(ms[0]["n_checkpoints"]))
+    macro("resCkTotalSteps", f"{summ['RES-PPO'][0]['total_steps'] / 1e6:.0f}M")
+    macro("resCkWeightRatio", f"{round(summ['RES-PPO'][0]['weight_ratio'], -1):.0f}")
+    macro("resCkPctTrained", num(100 * summ["RES-PPO"][0]["best_step"]
+                                 / summ["RES-PPO"][0]["total_steps"], 1))
+
+    plt = _style()
+    fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.2))
+    for ax, (fam, title) in zip(axes, (("RES-PPO", "(a) RES-PPO (base: Bias-LQR)"),
+                                       ("RES-PPO-M", "(b) RES-PPO-M (base: Harmonic-LQR)"))):
+        sel = [r for r in rows if r["family"] == fam]
+        for s in sorted({r["train_seed"] for r in sel}):
+            pts = [(int(r["step"]) / 1e6, float(r["score"])) for r in sel if r["train_seed"] == s]
+            ax.plot(*zip(*pts), "-", lw=0.9, color="#16a085" if fam == "RES-PPO" else "#1abc9c",
+                    alpha=0.85, label="checkpoints (5 seeds)" if s == "0" else None)
+            ax.plot(*pts[0], "o", ms=3, color="black", label="kept (50k)" if s == "0" else None)
+        ax.axhline(float(sel[0]["base_score"]), color="#17202a", ls="--", lw=0.9,
+                   label="base alone (zero residual)")
+        ax.set_title(title, loc="left")
+        ax.set_xlabel("training steps [millions]")
+        ax.grid(True, color="#e6e6e6", lw=0.5)
+        ax.set_axisbelow(True)
+    axes[0].set_ylabel("selection score (seeds 0\u20134)")
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.01))
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.savefig(ROOT / "figures" / "paper_res_checkpoints.pdf")
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for step in (dynamics, lqr_phase3, comparison, ratios, robustness, thrust_logs,
-                 hyperparameters, mismatch, phase8, lstm, moon, k3, missions, figures, mismatch_figure, phase8_figure):
+                 hyperparameters, mismatch, phase8, lstm, lstm_check, thrust_limit, moon, k3, missions, figures, mismatch_figure, phase8_figure,
+                 residual_checkpoints):
         step()
         print(f"{step.__name__} done", flush=True)
     text = "% Generated by scripts/11_paper_assets.py -- do not edit by hand.\n"

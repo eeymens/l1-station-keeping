@@ -3,9 +3,10 @@
 #   make install     install the package with all extras
 #   make test        run the test suite
 #   make reproduce   regenerate every figure, CSV and paper number from the
-#                    trained models in models/ (~3 h on one core, most of it
-#                    the phase-7 and phase-8 classical sweeps, plus ~3.5 h
-#                    on two cores for the K3 filter-tuning sweep)
+#                    trained models in models/: ~12 h on two cores (measured
+#                    Nov 2026): phase 7-8 sweeps ~4 h (scripts 12-15), Moon
+#                    sweeps ~1.5 h (18-20), K3 filter search ~3.5 h (21),
+#                    audit checks ~3.5 h (22-24), the rest minutes
 #   make paper       build paper/main.pdf (needs a LaTeX distribution)
 #   make train       retrain every RL agent from scratch (~13 h on one core,
 #                    plus ~20 h for the five LSTM agents;
@@ -16,15 +17,15 @@
 PYTHON ?= python
 S := scripts
 
-.PHONY: install test reproduce figures lqr evaluate mismatch phase8 phase9 missions k3 paper-assets paper train clean-paper
+.PHONY: install test reproduce figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets paper train clean-paper
 
 install:
 	$(PYTHON) -m pip install -e ".[dev,rl]"
 
 test:
-	$(PYTHON) -m pytest -q
+	L1_REQUIRE_RL=1 $(PYTHON) -m pytest -q
 
-reproduce: test figures lqr evaluate mismatch phase8 phase9 missions k3 paper-assets
+reproduce: test figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets
 
 # Phases 1-2: dynamics, Lagrange points, uncontrolled escape (seconds)
 figures:
@@ -76,6 +77,14 @@ missions:
 # two cores; needs the missions target)
 k3:
 	$(PYTHON) $(S)/21_k3_tuning_sweep.py
+
+# Audit follow-ups (Nov 2026): residual checkpoints (Ö1, ~1 min), LSTM frontier
+# re-check on screening + fresh seeds (Ö2/Ö11, ~2.5 h, needs phase8's scripts/14),
+# classical thrust vs. the agents' limit (Ö7, ~1 h, needs every sweep above)
+audit:
+	$(PYTHON) $(S)/22_residual_checkpoints.py
+	$(PYTHON) $(S)/24_lstm_frontier_check.py
+	$(PYTHON) $(S)/23_classical_thrust_limit.py
 
 # Phase 6: every number and table in the paper, from experiments/*.csv
 paper-assets:

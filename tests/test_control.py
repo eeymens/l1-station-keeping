@@ -144,7 +144,7 @@ def test_legacy_harmonic_riccati_failure_is_explicit(bias_walk):
     """harmonic.py used to raise a bare scipy ValueError here (audit K3 / harmonic.py 89)."""
     from cr3bp.control import HarmonicLQRController, RiccatiError
     with pytest.raises(RiccatiError, match="riccati='balanced'"):
-        HarmonicLQRController(rho=1.0, bias_walk_mps2=bias_walk)
+        HarmonicLQRController(rho=1.0, bias_walk_mps2=bias_walk, riccati="legacy")
 
 
 @pytest.mark.parametrize("bias_walk", [1e-11, 6e-11, 2e-10, 1e-8])
@@ -168,12 +168,44 @@ def test_balanced_riccati_solves_small_bias_walk(bias_walk):
     assert np.abs(a - b).max() < 1e-7 * np.abs(b).max()
 
 
-def test_legacy_riccati_is_still_the_default_and_unchanged():
-    """Committed results (and the RES-PPO-M base) must reproduce bit for bit."""
+def test_balanced_riccati_is_the_default():
+    """Audit follow-up: every classical design uses the accurate solve."""
+    from cr3bp.control import BiasLQRController, HarmonicLQRController
+    for cls in (BiasLQRController, HarmonicLQRController):
+        c = cls(rho=1.0)
+        assert c.riccati_info["method"] == "balanced"
+        assert c.riccati_info["residual"] < 1e-8
+
+
+@pytest.mark.parametrize("cls_name, tol", [("BiasLQRController", (1e-3, 1e-2)),
+                                           ("HarmonicLQRController", (0.1, 0.5))])
+def test_legacy_riccati_residual_is_large(cls_name, tol):
+    """The reason for the switch: the legacy solve leaves a large DARE residual
+    (relative ~4e-3 for Bias-LQR, ~0.2 for Harmonic-LQR at bias_walk = 2e-10)."""
+    import cr3bp.control as ctl
+    c = getattr(ctl, cls_name)(rho=1.0, riccati="legacy")
+    assert tol[0] < c.riccati_info["residual"] < tol[1]
+
+
+def test_residual_agents_keep_the_legacy_base():
+    """RES-PPO / RES-PPO-M were trained on a legacy-solved base: it must not change."""
+    pytest.importorskip("gymnasium", reason="the 'rl' extra (gymnasium) is not installed")
+    from cr3bp.envs.l1_env import L1StationKeepingEnv, ObsBuilder
+    for base in ("bias", "harmonic"):
+        env = L1StationKeepingEnv(action_type="continuous",
+                                  residual={"rho": 1.0, "base": base})
+        assert ObsBuilder(env).base.riccati_info["method"] == "legacy"
+        env = L1StationKeepingEnv(action_type="continuous",
+                                  residual={"rho": 1.0, "base": base, "riccati": "balanced"})
+        assert ObsBuilder(env).base.riccati_info["method"] == "balanced"
+
+
+def test_explicit_legacy_riccati_is_unchanged():
+    """Committed phase 7-9 results (and the RES-PPO-M base) must reproduce bit for bit."""
     from scipy.linalg import solve_discrete_are
     from cr3bp.control import BiasLQRController, HarmonicLQRController
     for cls in (BiasLQRController, HarmonicLQRController):
-        c = cls(rho=3.0, r_ref_km=100.0)
+        c = cls(rho=3.0, r_ref_km=100.0, riccati="legacy")
         assert c.riccati_info["method"] == "legacy"
         n = c.Fa.shape[0]
         sig = NoiseModel().disturbance_mps2 * MPS2

@@ -1,0 +1,40 @@
+{
+ "screen_seeds": [
+  310,
+  319
+ ],
+ "fresh_seeds": [
+  200,
+  299
+ ],
+ "ks": [
+  0.5,
+  1.0,
+  2.0
+ ],
+ "n_grid_per_k": 3608,
+ "kept_per_k": {
+  "0.5": 498,
+  "1.0": 766,
+  "2.0": 969
+ },
+ "n_confirmation_designs_per_k": 570,
+ "margin": 0.02,
+ "region_factor": 3.0,
+ "n_boot": 2000,
+ "bias_walks_mps2": [
+  2e-11,
+  1e-10,
+  2e-10,
+  1e-09,
+  5e-09
+ ],
+ "t_int_days": [
+  15.0,
+  60.0,
+  240.0
+ ],
+ "screen_minutes": 0.0003919482231140137,
+ "screen_reused": true,
+ "final_minutes": 99.49963876803716
+}

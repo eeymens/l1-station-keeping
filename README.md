@@ -4,13 +4,13 @@ Can a reinforcement learning agent keep a spacecraft at the unstable Sun–Earth
 
 The Sun–Earth L1 point sits about 1.49 million km sunward of Earth. It is an equilibrium of the circular restricted three-body problem (CR3BP), but an unstable one: a spacecraft left there with a 150 m error drifts away by a factor of *e* every 23 days and is more than a million kilometres off within a year. Missions such as SOHO (at L1) and JWST (at L2) fire their thrusters regularly to stay in place. This project builds the dynamics from scratch, verifies them, and compares an LQR controller with DQN and PPO agents on the station-keeping task.
 
-**Short answer: no.** Across three training seeds, PPO with continuous thrust needs 1.3–2.7× LQR's fuel at the same accuracy while holding (DQN: 2–12×) and never beats LQR on fuel. One of the three PPO seeds also handled the thrust limit better than a saturated LQR, but the other two did not.
+**Short answer: no.** Across three training seeds, PPO with continuous thrust needs 1.3–2.7× LQR's fuel at the same accuracy while holding (DQN: 2–12× against LQR ρ = 3, a single-seed result: both DQN runs used training seed 0) and never beats LQR on fuel. One of the three PPO seeds also handled the thrust limit better than a saturated LQR, but the other two did not.
 
 **Phase 7: what if the real physics differs from the model?** With solar radiation pressure (SRP) and Earth's elliptic orbit added to the simulator only, plain LQR degrades (≈30× the nominal fuel at realistic SRP) and PPO trained with domain randomisation gets within 1.01–1.13× of the best classical fuel while holding L1 to 0.8–3 km. But once the classical side gets its textbook fixes (integral action, a Kalman disturbance estimator), all 80 RL test cases are still dominated. The eccentricity alone has almost no effect; SRP is what matters.
 
-**Phase 8: give RL the missing information.** A memory of the last 10 observations makes PPO *worse*. A residual PPO correction on top of the Kalman bias-estimating LQR is the first learned controller that is **not dominated**: on 100 fresh seeds and after a dense search of 1,011 classical designs per severity, no classical design beats it while holding under SRP. Its edge is at most 0.6 % (≤ 0.01 m/s per year), though, so RL *reaches* the classical frontier rather than moving it.
+**Phase 8: give RL the missing information.** A memory of the last 10 observations makes PPO *worse*. A residual PPO correction on top of the Kalman bias-estimating LQR is the first learned controller that is **not dominated**: on 100 fresh seeds and after a dense search of 1,011 classical designs per severity, no classical design beats it while holding under SRP. Its edge is at most 0.7 % (≤ 0.01 m/s per year), though, so RL *reaches* the classical frontier rather than moving it.
 
-**Phase 9: the Moon, a reality check and a recurrent policy.** The Moon's pull near L1 *oscillates* (mostly every 14.8 days) instead of staying constant, the case where RL was expected to gain. A classical controller that models the Moon's known frequency (Harmonic-LQR, internal model principle) leads the classical side. PPO trained with the Moon spends 0.74–0.98× the fuel of classical controllers that do *not* model it. Against Harmonic-LQR the earlier result (2 of 5 seeds 1.4–1.6 % below its frontier) **did not survive tuning its Kalman filter** (audit K3, `scripts/21`): with the filter's process noise searched too (14,954 designs, seeds kept clean), Harmonic-LQR dominates 4 of 5 training seeds on 100 fresh seeds, and the fifth is 0.998× its frontier (95 % CI 0.995–1.000), i.e. on it. **Once the classical controller models the Moon and is tuned, the gap closes.** Our fuel costs are also in the range of flown L1/L2 missions (SOHO, ACE, WIND, JWST). A recurrent (LSTM) PPO answers phase 8's memory failure: it was the network, not the information. LSTM-PPO uses less fuel than DR-PPO in 33 of 40 cases with SRP and, while holding, 14 of 20 seed/severity cases are not dominated by any classical design: the first *purely learned* controller on the SRP frontier, though not beyond it.
+**Phase 9: the Moon, a reality check and a recurrent policy.** The Moon's pull near L1 *oscillates* (mostly every 14.8 days) on top of a constant part 1.9× SRP, the case where RL was expected to gain. A classical controller that models the Moon's known frequency (Harmonic-LQR, internal model principle) leads the classical side. PPO trained with the Moon spends 0.74–0.98× the fuel of classical controllers that do *not* model it. Against Harmonic-LQR the earlier result (2 of 5 seeds 1.4–1.6 % below its frontier) **did not survive tuning its Kalman filter** (audit K3, `scripts/21`): with the filter's process noise searched too (14,954 designs, seeds kept clean), Harmonic-LQR dominates 4 of 5 training seeds on 100 fresh seeds, and the fifth is 0.998× its frontier (95 % CI 0.995–1.000), i.e. on it. **Once the classical controller models the Moon and is tuned, the gap closes.** Our fuel costs are also in the range of flown L1/L2 missions (SOHO, ACE, WIND, JWST). A recurrent (LSTM) PPO answers phase 8's memory failure: it was the network, not the information. LSTM-PPO uses less fuel than DR-PPO in 33 of 40 cases with SRP and, while holding, comes within 0.3–5.6 % of the classical frontier on 100 fresh seeds, but **it is not on it**: once the Bias-LQR filter's process noise is tuned too (audit Ö2, `scripts/24`, seeds kept clean), a classical design dominates it in all 15 seed/severity cases (14 of 20 were undominated on the test seeds against the untuned phase-7 designs).
 
 📄 **Paper draft:** [`paper/main.pdf`](paper/main.pdf) · **Reproduce everything:** `make reproduce` (see [Reproducing the results](#reproducing-the-results))
 
@@ -71,7 +71,7 @@ Error model (1σ, illustrative assumptions): navigation errors of 1 km and 1 mm/
 | DQN run 1 | 0.42 m/s | 10.9 km | 2.11 m/s | 118 km | 100 % |
 | DQN run 2 (lower learning rate, stronger distance penalty) | 0.72 m/s | 1.4 km | 2.17 m/s | 68 km | 100 % |
 
-Both agents learned to keep the spacecraft in every test episode, but LQR uses 2–12× less fuel. The thrust logs show why: while holding, LQR's thrust is about 2 × 10⁻⁹ m/s², five times below the smallest discrete DQN action. Run 1 fires that smallest level on 351 of 365 days; run 2 coasts on 214 days and over-corrects with 10⁻⁷ m/s² on 97. The gap comes from the coarse action set rather than from learning, which is what phase 5 tests with continuous-thrust PPO. Run 1 also collapsed after 700k steps (a known DQN instability); run 2's lower learning rate and slower target updates kept training stable.
+Both agents learned to keep the spacecraft in every test episode, but LQR uses 2–12× less fuel. Both runs used training seed 0 (they differ in hyperparameters), so this range is a single-seed result, not a seed study like PPO's. The thrust logs show why: while holding, LQR's thrust is about 2 × 10⁻⁹ m/s², five times below the smallest discrete DQN action. Run 1 fires that smallest level on 351 of 365 days; run 2 coasts on 214 days and over-corrects with 10⁻⁷ m/s² on 97. The gap comes from the coarse action set rather than from learning, which is what phase 5 tests with continuous-thrust PPO. Run 1 also collapsed after 700k steps (a known DQN instability); run 2's lower learning rate and slower target updates kept training stable.
 
 ![LQR vs DQN](figures/lqr_vs_dqn_l1_run2.png)
 
@@ -168,16 +168,16 @@ Explanatory notes in Turkish (equations, design choices, which line does what): 
 
 | k | Holding: DR-PPO | MEM-PPO | RES-PPO | RES-PPO seeds not dominated |
 | --- | --- | --- | --- | --- |
-| 0 | 5.92 ± 1.87 | 12.20 ± 5.10 | 0.987 ± 0.093 | 3/5 |
-| 0.5 | 1.095 ± 0.029 | 1.332 ± 0.200 | 0.990 ± 0.005 | 5/5 |
-| 1 | 1.057 ± 0.016 | 1.151 ± 0.104 | 0.994 ± 0.001 | 5/5 |
-| 2 | 1.028 ± 0.009 | 1.071 ± 0.056 | 0.996 ± 0.003 | 5/5 |
-| 4 | 1.017 ± 0.008 | 1.045 ± 0.017 | 0.999 ± 0.003 | 3/5 |
+| 0 | 5.94 ± 1.88 | 12.24 ± 5.11 | 0.992 ± 0.092 | 3/5 |
+| 0.5 | 1.095 ± 0.029 | 1.331 ± 0.200 | 0.990 ± 0.005 | 5/5 |
+| 1 | 1.057 ± 0.016 | 1.150 ± 0.103 | 0.994 ± 0.001 | 5/5 |
+| 2 | 1.026 ± 0.010 | 1.071 ± 0.056 | 0.996 ± 0.003 | 5/5 |
+| 4 | 1.016 ± 0.008 | 1.044 ± 0.017 | 0.999 ± 0.003 | 3/5 |
 
 - **Memory did not help.** MEM-PPO is worse than DR-PPO in all 10 k/scenario combinations and much less consistent across seeds. Stacked observations carry the information but also 10× the navigation noise; with the unchanged training budget the network did not learn to use it.
 - **Residual RL reaches the frontier.** RES-PPO slides its base *along* the Bias-LQR frontier towards tighter tracking (k = 1: base 18 km / 1.75 m/s → 6.4 km / 1.87 m/s). In recovery it is dominated in all 25 cases (1.03–1.07× the envelope).
-- **Confirmation** (`scripts/14_confirmation.py`): 100 fresh seeds (200–299), 570 Bias-LQR and LQI designs per severity (r_ref = 1000/300/100/30/10 km × 57 ρ, at k = 0.5, 1, 2), paired bootstrap. RES-PPO is not dominated in 13 of 15 holding cases, at 0.994–1.001× the envelope.
-- **Dense frontier search** (`scripts/15_frontier_search.py`): because the envelope is very flat, Bias-LQR's two tuning parameters were searched on a 21 × 21 grid around the agents (1,011 designs per severity in total). **None dominates any of the 10 agents; 9 of 10 lie below the envelope, by at most 0.6 % (≤ 0.010 m/s per year).**
+- **Confirmation** (`scripts/14_confirmation.py`): 100 fresh seeds (200–299), 570 Bias-LQR and LQI designs per severity (r_ref = 1000/300/100/30/10 km × 57 ρ, at k = 0.5, 1, 2), paired bootstrap. RES-PPO is not dominated in 14 of 15 holding cases, at 0.993–1.001× the envelope.
+- **Dense frontier search** (`scripts/15_frontier_search.py`): because the envelope is very flat, Bias-LQR's two tuning parameters were searched on a 21 × 21 grid around the agents (1,011 designs per severity in total). **None dominates any of the 10 agents; 9 of 10 lie below the envelope, by at most 0.7 % (≤ 0.010 m/s per year).**
 
 So residual RL *matches* the best classical controller while holding under SRP, with a margin too small to matter physically. It learned to re-tune its classical base along the frontier, not a better control law. A practical upside: a zero action recovers the trusted classical controller.
 
@@ -189,15 +189,16 @@ Turkish notes: [`docs/faz8_notlar.md`](docs/faz8_notlar.md). Raw results: `exper
 
 | | Δv per year [m/s] | |
 | --- | --- | --- |
-| SOHO 1996–98 / 2004–11 | 2.4 / 0.36* | Roberts 2003, 2011 |
-| WIND 2008–11 | 0.68* | Roberts 2011 |
+| SOHO 1996–2000 | just over 2 | Dunham & Roberts 2001 |
+| SOHO mid-2003–2011 | 0.36* | Roberts 2011 |
+| WIND 2004–11 / mid-2008–11 | 1.12* / 0.68* (Roberts: ~1.0 a year for ACE and WIND) | Roberts 2011 |
 | ACE 2003–11 | 1.0 | Roberts 2011 |
-| JWST (L2, planned) | 2.43* | Dichmann et al. 2014 |
+| JWST (L2) | 2.43† | Dichmann et al. 2014 |
 | This work: cheapest classical (drifts ~220 km towards the SRP-shifted equilibrium) | 0.40 | |
 | This work: cheapest classical within 10 km | 1.85 | |
 | This work: DR-PPO / RES-PPO / LSTM-PPO | 2.02 / 1.87 / 1.90 | |
 
-\* derived from the reported average burn size × 4 burns a year, or 25.5 m/s over 10.5 years (JWST). Holding L1 within 10 km costs more than a halo orbit mainly because the controller has to cancel the SRP push that a halo orbit absorbs into its shape.
+\* derived from the reported average burn size (SOHO 0.09, WIND 0.28 since 2004 and 0.17 since mid-2008 m/s per burn) × 4 burns a year. † stated directly in the source, but a conservative pre-launch budget (99th-percentile Monte Carlo), not Δv actually spent. Sources re-checked in Nov 2026 (audit Ö6); Roberts (2003)'s "1.2 m/s per revolution" for SOHO could not be verified and was replaced. Holding L1 within 10 km costs more than a halo orbit mainly because the controller has to cancel the SRP push that a halo orbit absorbs into its shape.
 
 ![Flown missions vs this work](figures/mission_benchmark.png)
 
@@ -207,40 +208,40 @@ With the Moon included (below), holding within 10 km costs 6.3 m/s per year and 
 
 | k | DR-PPO | MEM-PPO | LSTM-PPO | LSTM seeds not dominated |
 | --- | --- | --- | --- | --- |
-| 0 (holding) | 5.92 | 12.20 | 8.06 | 0/5 |
-| 0.5 | 1.095 | 1.332 | 1.008 | 2/5 |
-| 1 | 1.057 | 1.151 | 0.996 | 4/5 |
-| 2 | 1.028 | 1.071 | 0.998 | 4/5 |
-| 4 | 1.017 | 1.045 | 1.000 | 4/5 |
+| 0 (holding) | 5.94 | 12.24 | 8.10 | 0/5 |
+| 0.5 | 1.095 | 1.331 | 1.007 | 2/5 |
+| 1 | 1.057 | 1.150 | 0.996 | 4/5 |
+| 2 | 1.026 | 1.071 | 0.998 | 4/5 |
+| 4 | 1.016 | 1.044 | 1.000 | 4/5 |
 
-So phase 8's memory failure was the architecture, not missing information. Limits: without SRP (k = 0) the LSTM spends 1.5× DR-PPO's fuel, and in recovery all 25 cases are dominated. Full table (incl. recovery) in the paper. Raw results: `experiments/phase9.csv`.
+So phase 8's memory failure was the architecture, not missing information. **But it does not reach the frontier** (audit Ö2/Ö11, `scripts/24_lstm_frontier_check.py`): with a dense classical grid screened on seeds 310–319 (incl. the Kalman filter's random walk 2e-11–5e-9 m/s²) and everything flown on fresh seeds 200–299, LSTM-PPO is 1.003–1.056× the classical envelope (95 % bootstrap CIs all above 1) and dominated in 15 of 15 cases (k = 0.5, 1, 2). Against the untuned designs alone, 9 of 15 are undominated. Per-seed results: `experiments/lstm_check_agents.csv`. Other limits: without SRP (k = 0) the LSTM spends 1.5× DR-PPO's fuel, and in recovery all 25 cases are dominated. Full table (incl. recovery) in the paper. Raw results: `experiments/phase9.csv`.
 
-**The Moon (phase 9).** The CR3BP's second body is split into the Earth and the Moon circling their barycentre (same total mass, so L1 stays put; circular coplanar lunar orbit). What is added is the tidal difference: ~1e-7 m/s² near L1 on average, up to 6e-7, oscillating mostly every 14.8 days. It is checked against a brute-force inertial integration with two bodies (< 1 m after 30 days). No phase 7–8 controller was built or trained with it. The classical side gets its textbook fix, **Harmonic-LQR** (a Kalman filter with oscillators at 1–3× the synodic rate, internal model principle); since that uses knowledge of the Moon, two RL families are also trained *with* the Moon on CI (DR-PPO-M; RES-PPO-M = residual on Harmonic-LQR).
+**The Moon (phase 9).** The CR3BP's second body is split into the Earth and the Moon circling their barycentre (same total mass, so L1 stays put; circular coplanar lunar orbit). What is added is the tidal difference: at L1 a constant part of 1.14e-7 m/s² (away from the Sun like SRP, 1.9× as large) plus an oscillation mostly every 14.8 days; its magnitude averages 2.9e-7 m/s² and peaks at 6.4e-7. It is checked against a brute-force inertial integration with two bodies (< 1 m after 30 days). No phase 7–8 controller was built or trained with it. The classical side gets its textbook fix, **Harmonic-LQR** (a Kalman filter with oscillators at 1–3× the synodic rate, internal model principle); since that uses knowledge of the Moon, two RL families are also trained *with* the Moon on CI (DR-PPO-M; RES-PPO-M = residual on Harmonic-LQR).
 
 Holding, test seeds, Δv ÷ cheapest classical design at least as accurate (mean of 5 seeds), and seeds not dominated after a dense search (`scripts/19`, 902 extra designs per condition):
 
 | | Moon: × Moon-agnostic classical | × all classical | not dom. | k = 1 + Moon: × agnostic | × all | not dom. |
 | --- | --- | --- | --- | --- | --- | --- |
-| DR-PPO | 2.06 | 3.19 | 0/5 | 1.54 | 2.16 | 0/5 |
+| DR-PPO | 2.07 | 3.19 | 0/5 | 1.54 | 2.15 | 0/5 |
 | MEM-PPO | 1.22 | 1.55 | 0/5 | 1.16 | 1.27 | 0/5 |
 | RES-PPO | 1.01 | 1.31 | 0/5 | 1.00 | 1.09 | 0/5 |
 | LSTM-PPO | 1.84 | 2.26 | 0/5 | 1.46 | 1.54 | 0/5 |
-| DR-PPO-M (trained with the Moon) | 0.88 | 1.36 | 0/5 | 0.82 | 1.03 | 1/5 |
-| RES-PPO-M (trained with the Moon) | 0.79 | 0.98 | 0/5 | 0.93 | 0.98 | 0/5 |
+| DR-PPO-M (trained with the Moon) | 0.89 | 1.36 | 0/5 | 0.82 | 1.03 | 1/5 |
+| RES-PPO-M (trained with the Moon) | 0.79 | 0.98 | 1/5 | 0.93 | 0.98 | 0/5 |
 
 "Not dom." for DR-PPO-M and RES-PPO-M at k = 1 + Moon is after the filter-tuning search of `scripts/21` (it was 2/5 and 3/5 before).
 
 - **Memory helps here.** MEM-PPO, worse than DR-PPO under SRP, needs half its fuel under the Moon.
-- **RES-PPO-M** sat on the frontier of the phase-9 sweep (1.000–1.006× the dense envelope); against tuned filters it is dominated in every seed (1.015–1.022×, test seeds).
-- **DR-PPO-M seeds 2 and 4** were 0.983–0.986× the dense envelope (test and fresh seeds). That sweep left the Kalman filters' process noise `bias_walk_mps2` at 2e-10. **Audit K3 fix** (`scripts/21_k3_tuning_sweep.py`): `bias_walk` 1e-11 – 1e-6 m/s² (11 values) for Bias-LQR and Harmonic-LQR, LQI's integral time 7.5–960 days (8 values), each × 11 r_ref × 41 ρ, plus all earlier designs — 14,954 designs screened on unused seeds 300–309, the 1,992 within 2 % of the screening envelope flown on fresh seeds 200–299 (and test seeds as a check), paired bootstrap over seeds:
+- **RES-PPO-M** sat on the frontier of the phase-9 sweep (0.999–1.005× the dense envelope); against tuned filters it is dominated in every seed (1.015–1.022×, test seeds).
+- **DR-PPO-M seeds 2 and 4** were 0.982–0.985× the dense envelope (test and fresh seeds). That sweep left the Kalman filters' process noise `bias_walk_mps2` at 2e-10. **Audit K3 fix** (`scripts/21_k3_tuning_sweep.py`): `bias_walk` 1e-11 – 1e-6 m/s² (11 values) for Bias-LQR and Harmonic-LQR, LQI's integral time 7.5–960 days (8 values), each × 11 r_ref × 41 ρ, plus all earlier designs — 14,954 designs screened on unused seeds 300–309, the 1,992 within 2 % of the screening envelope flown on fresh seeds 200–299 (and test seeds as a check), paired bootstrap over seeds:
 
 | DR-PPO-M seed | km | Δv [m/s] | envelope, before | envelope, after (fresh) | 95 % CI | not dominated |
 |---|---|---|---|---|---|---|
 | 0 | 16 | 6.335 | – | 1.138 | 1.136–1.140 | no |
 | 1 | 14 | 6.459 | – | 1.144 | 1.141–1.147 | no |
-| 2 | 170 | 3.864 | 0.986 | 1.027 | 1.021–1.032 | no |
+| 2 | 170 | 3.864 | 0.985 | 1.027 | 1.021–1.032 | no |
 | 3 | 151 | 4.220 | – | 1.062 | 1.059–1.065 | no |
-| 4 | 29 | 5.346 | 0.984 | 0.998 | 0.995–1.000 | yes (98 % of resamples) |
+| 4 | 29 | 5.346 | 0.983 | 0.998 | 0.995–1.000 | yes (98 % of resamples) |
 
   A faster Harmonic-LQR filter (`bias_walk` ≈ 3e-9 – 1e-8) moves its frontier down; the optimum is flat above that. Seed 4's 0.2 % (0.01 m/s per year) is within the frontier's statistical resolution. The earlier "below the classical frontier" claim is withdrawn.
 - The filter Riccati equation of Harmonic-LQR could not be solved for `bias_walk ≤ 1e-10` (scipy's Schur method fails on the badly scaled problem). `riccati="balanced"` solves the same equation in scaled coordinates; failures raise `RiccatiError` and are logged by the sweep (0 in practice). The default stays `"legacy"` so every committed result reproduces bit for bit.
@@ -255,6 +256,8 @@ Reading: RL's advantage under the Moon is the modelling it saves — it beats ev
 Turkish notes: [`docs/faz9_notlar.md`](docs/faz9_notlar.md).
 
 **Current simplifications.** The spacecraft holds the L1 point itself; real missions fly halo or Lissajous orbits around it (to keep the Sun out of the antenna beam). Motion is planar, and thrust is a low, continuous push updated daily rather than impulsive burns weeks apart. These are deliberate, so LQR and RL are compared on identical, controlled conditions.
+
+**Thrust limit (audit Ö7).** The RL agents are capped at 1e-6 m/s², the classical designs are not. `scripts/23_classical_thrust_limit.py` re-flies every classical envelope design capped: while holding only 53 of 2,833 ever exceed the cap (peak 1.7e-6 m/s², all under the Moon) and capping changes Δv by ≤ 0.05 %, so the holding results stand as they are. In recovery 438 of 584 exceed it (up to 355×); capped they come back more slowly. RL is still dominated in 194 of 200 recovery cases against the capped designs (the 6 exceptions are residual agents), but the recovery comparison favours the classical side.
 
 ## The model
 
@@ -278,8 +281,8 @@ Velocity Verlet is not used because the Coriolis term depends on velocity, which
 git clone https://github.com/eeymens/l1-station-keeping.git
 cd l1-station-keeping
 make install        # pip install -e ".[dev,rl]"  (CPU-only PyTorch is enough)
-make test           # pytest, 83 tests
-make reproduce      # every figure, CSV and paper number from the trained models (~4 h on two cores, mostly the phase-7/8 classical sweeps)
+make test           # pytest, 111 tests
+make reproduce      # every figure, CSV and paper number from the trained models (~12 h on two cores; see the Makefile for the split)
 make paper          # paper/main.pdf (needs LaTeX)
 ```
 
@@ -334,16 +337,19 @@ src/cr3bp/
   control/
     station_keeping.py   simulator: daily thrust, navigation/thrust errors, delta-v log
     lqr.py               ZOH discretisation, discrete Riccati, LQR controller
-    lqi.py               phase 7: LQI and Kalman bias-estimating LQR
-  perturbations.py       phase 7: elliptic Earth orbit (pulsating coords) + solar radiation pressure
-  envs/l1_env.py         gymnasium environment (discrete or continuous thrust)
+    lqi.py               phase 7: LQI and Kalman bias-estimating LQR (Bias-LQR)
+    harmonic.py          phase 9: Harmonic-LQR (internal model of the Moon's frequencies)
+    riccati.py           Kalman-filter Riccati solve ("balanced" default, "legacy" for the RES bases)
+  perturbations.py       phase 7: elliptic Earth orbit (pulsating coords) + solar radiation pressure;
+                         phase 9: the Moon
+  envs/l1_env.py         gymnasium environment (discrete or continuous thrust, history, residual base)
   evaluation.py          common test protocol: same scenarios and seeds for every controller
   training.py            shared RL pieces: evaluation callback, model config, load_policy
 models/            trained agents (best checkpoint of each run) + .json with env settings
-experiments/       raw CSV results
-scripts/           one script per figure
+experiments/       raw CSV/JSON results
+scripts/           one script per figure or check (01-24, see the Makefile)
 tests/             pytest suite
-docs/              explanatory notes (phases 7 and 8, in Turkish)
+docs/              explanatory notes (phases 7, 8 and 9, in Turkish)
 figures/           generated plots
 paper/             manuscript (main.tex, references.bib, generated/ numbers and tables)
 Makefile           install, test, reproduce, paper, train

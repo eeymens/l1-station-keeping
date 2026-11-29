@@ -32,6 +32,10 @@ measured = np.polyfit(t[window], np.log(dist[window]), 1)[0]
 days = to_days(t)
 
 print(f"Initial offset from L1:          {offset * AU_KM * 1000:.0f} m")
+import json  # noqa: E402
+(FIG_DIR.parent / "experiments" / "l1_escape.json").write_text(json.dumps(
+    {"offset_m": float(offset * AU_KM * 1000), "growth_rate_eigen": float(lam),
+     "growth_rate_fit": float(measured)}, indent=1) + "\n")
 print(f"Predicted growth rate (eigen):   {lam:.4f}  -> e-fold every {to_days(1 / lam):.1f} days")
 print(f"Measured growth rate (fit):      {measured:.4f}  ({100 * (measured / lam - 1):+.2f}%)")
 for km in (1_000, 100_000, 1_000_000):

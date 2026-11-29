@@ -54,17 +54,23 @@ integrated in f with RK4.
 
 The Moon (phase 9)
 ------------------
-The CR3BP's second body stands for the Earth *and* the Moon as one point
-mass. In reality they are two bodies circling their common barycentre once a
-month. `moon` > 0 splits the second body's mass mu into the Earth (1 - q) mu and
-the Moon q mu (q = M_moon / (M_earth + M_moon) = 0.01215), placed 384,400 km
+In reality the Earth and the Moon are two bodies circling their common
+barycentre once a month. `moon` > 0 splits the second body's mass mu into the
+Earth (1 - q) mu and the Moon q mu (q = M_moon / (M_earth + M_moon) = 0.01215),
+placed 384,400 km
 apart about the point (1 - mu, 0), in the ecliptic plane, turning at the
 synodic rate (one turn per 29.53 days in the rotating frame). The total mass
-stays mu, so the Lagrange points do not move: what is added is only the
-*difference* between two bodies and one point mass, a tidal acceleration of
-~1e-7 m/s^2 near L1 that oscillates with half the synodic period (14.8 days)
-around a small mean. Unlike SRP it is not a slowly varying bias, which is why
-it is interesting: a constant-disturbance estimator cannot capture it exactly.
+stays mu, so the Lagrange points do not move. (mu itself is the Earth's mass
+alone, see `cr3bp.constants.MU_SUN_EARTH`, so the split Earth and Moon are
+both 1.2 % lighter than the real ones.) What is added is only the
+*difference* between two bodies and one point mass. At L1 this tidal
+acceleration has a constant part (its mean over a synodic month) of
+1.14e-7 m/s^2, pointing away from the Sun like SRP and 1.9 times as large,
+plus a part that oscillates mostly with half the synodic period (14.8 days):
+its magnitude averages 2.9e-7 m/s^2 and peaks at 6.4e-7 m/s^2
+(tests/test_perturbations.py::test_moon_force_statistics_at_l1). So it is a
+bias *and* an oscillation; the oscillating part is what a constant-disturbance
+estimator cannot capture, which is why it is interesting.
 `moon` scales this acceleration (1 = real Moon). Simplifications: circular,
 coplanar lunar orbit (the real one is inclined by 5 deg and has e = 0.055).
 
