@@ -257,6 +257,8 @@ Turkish notes: [`docs/faz9_notlar.md`](docs/faz9_notlar.md).
 
 **Current simplifications.** The spacecraft holds the L1 point itself; real missions fly halo or Lissajous orbits around it (to keep the Sun out of the antenna beam). Motion is planar, and thrust is a low, continuous push updated daily rather than impulsive burns weeks apart. These are deliberate, so LQR and RL are compared on identical, controlled conditions.
 
+**Thrust limit (audit Ö7).** The RL agents are capped at 1e-6 m/s², the classical designs are not. `scripts/23_classical_thrust_limit.py` re-flies every classical envelope design capped: while holding only 53 of 2,833 ever exceed the cap (peak 1.7e-6 m/s², all under the Moon) and capping changes Δv by ≤ 0.05 %, so the holding results stand as they are. In recovery 438 of 584 exceed it (up to 355×); capped they come back more slowly. RL is still dominated in 194 of 200 recovery cases against the capped designs (the 6 exceptions are residual agents), but the recovery comparison favours the classical side.
+
 ## The model
 
 Nondimensional units: the Sun–Earth distance is 1, the total mass is 1, and one year is 2π time units (1 time unit ≈ 58.1 days). In the frame rotating with the Earth:

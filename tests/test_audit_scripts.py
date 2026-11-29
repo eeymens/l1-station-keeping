@@ -1,5 +1,6 @@
-"""Helpers of the audit script 24 (LSTM frontier re-check): envelope
-interpolation, design round-trip and seed hygiene."""
+"""Helpers of the audit scripts 23 (classical thrust vs. the agents' cap) and
+24 (LSTM frontier re-check): envelope interpolation, design round-trip, seed
+hygiene, and the thrust recorder."""
 
 import importlib.util
 from pathlib import Path
@@ -22,6 +23,11 @@ def _load(name):
 def s24():
     pytest.importorskip("stable_baselines3")
     return _load("24_lstm_frontier_check.py")
+
+
+@pytest.fixture(scope="module")
+def s23():
+    return _load("23_classical_thrust_limit.py")
 
 
 def test_lstm_check_seed_sets_are_disjoint_from_test_and_training(s24):
@@ -59,3 +65,43 @@ def test_screening_rows_round_trip_to_grid_designs(s24):
 def test_lstm_check_bias_lqr_designs_use_the_balanced_solve(s24):
     d = next(d for d in s24.designs() if d[0] == "Bias-LQR")
     assert s24.build(d).riccati_info["method"] == "balanced"
+
+
+def test_thrust_recorder_records_magnitude_in_mps2(s23):
+    from cr3bp.control.station_keeping import MPS2
+    rec = s23.Recorder(lambda obs: np.array([3e-7, 4e-7]) * MPS2)
+    rec(None)
+    assert rec.u == [pytest.approx(5e-7)]
+
+
+def test_thrust_check_envelope_keeps_only_surviving_pareto_designs(s23):
+    rows = [{"mean_dist_km": "1", "dv_mps": "5", "survival": "1"},
+            {"mean_dist_km": "2", "dv_mps": "6", "survival": "1"},     # dominated
+            {"mean_dist_km": "3", "dv_mps": "2", "survival": "1"},
+            {"mean_dist_km": "4", "dv_mps": "1", "survival": "0.95"}]  # lost a seed
+    env = s23.envelope(rows)
+    assert [r["mean_dist_km"] for r in env] == ["1", "3"]
+
+
+def test_thrust_check_capped_designs_carry_the_agents_limit(s23):
+    from cr3bp.control.station_keeping import MPS2
+    r = {"family": "Bias-LQR", "rho": "1", "r_ref_km": "100"}
+    assert s23.build(r).u_max is None                       # the sweeps: no cap
+    assert s23.build(r, s23.U_MAX).u_max == pytest.approx(s23.U_MAX * MPS2)
+
+
+def test_thrust_summary_counts_holding_and_recovery_separately(s23, monkeypatch):
+    def row(scen, peak, dv_change=0.0, dist_change=0.0):
+        return {"comparison": "phase 7 k=1", "scenario": scen, "family": "LQR",
+                "peak_thrust_mps2": peak, "share_days_over_limit": 0.0,
+                "dv_free_mps": 1.0, "dist_free_km": 1.0, "dv_capped_mps": 1.0,
+                "dist_capped_km": 1.0, "survival_capped": 1.0,
+                "dv_change": dv_change, "dist_change": dist_change}
+    rows = [row("holding", 5e-7), row("holding", 1.2e-6, 1e-4),
+            row("acquisition", 3e-4, -0.5, 2.0)]
+    monkeypatch.setattr(s23, "recovery_recheck", lambda rows: {})
+    s = s23.summarise(rows)
+    assert (s["n_holding"], s["n_over_limit_holding"]) == (2, 1)
+    assert s["n_over_limit_acquisition"] == 1
+    assert s["dv_change_max_abs_holding"] == pytest.approx(1e-4)
+    assert s["peak_max_holding_mps2"] == pytest.approx(1.2e-6)

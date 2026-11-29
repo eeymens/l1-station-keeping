@@ -1122,6 +1122,31 @@ $k$ & seed & [m/s] & [km] & envelope & (bootstrap) & default filter & tuned filt
 \end{tabular}""")
 
 
+def thrust_limit():
+    """scripts/23 (audit Ö7): do the uncapped classical designs exceed the agents' cap?"""
+    if not (EXP / "classical_thrust_limit_summary.json").exists():
+        return
+    t = json.loads((EXP / "classical_thrust_limit_summary.json").read_text())
+    pct = lambda v: num(100 * v, 2 if 100 * v < 0.1 else 1 if 100 * v < 10 else 0)  # noqa: E731
+    macro("tlHoldN", f"{t['n_holding']:,}".replace(",", "{,}"))
+    macro("tlHoldOver", str(t["n_over_limit_holding"]))
+    macro("tlHoldPeak", "$" + sci(t["peak_max_holding_mps2"], 2) + "$")
+    macro("tlHoldDaysMax", pct(t["share_days_over_max_holding"]))
+    macro("tlHoldDvMax", pct(t["dv_change_max_abs_holding"]))
+    macro("tlHoldDistMax", pct(t["dist_change_max_abs_holding"]))
+    macro("tlAcqN", str(t["n_acquisition"]))
+    macro("tlAcqOver", str(t["n_over_limit_acquisition"]))
+    macro("tlAcqPeakX", f"{t['peak_max_mps2'] / 1e-6:.0f}")
+    macro("tlAcqDvMin", pct(-t["dv_change_min_acquisition"]))
+    macro("tlAcqDistMed", pct(t["dist_change_median_acquisition"]))
+    macro("tlComparisons", str(t["n_comparisons"]))
+    rec = t["recovery_recheck"].values()
+    macro("tlRecCases", str(sum(r["n"] for r in rec)))
+    macro("tlRecDomFree", str(sum(r["dominated_free"] for r in rec)))
+    macro("tlRecDomCapped", str(sum(r["dominated_capped"] for r in rec)))
+    macro("tlRecLost", str(sum(len(r["lost"]) for r in rec)))
+
+
 # ---------------------------------------------------------------- 9. the Moon
 MOON_FAMS = ("DR-PPO", "MEM-PPO", "RES-PPO", "LSTM-PPO", "DR-PPO-M", "RES-PPO-M")
 AGNOSTIC = ("LQR", "LQI", "Bias-LQR")
@@ -1433,7 +1458,7 @@ def residual_checkpoints():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for step in (dynamics, lqr_phase3, comparison, ratios, robustness, thrust_logs,
-                 hyperparameters, mismatch, phase8, lstm, lstm_check, moon, k3, missions, figures, mismatch_figure, phase8_figure,
+                 hyperparameters, mismatch, phase8, lstm, lstm_check, thrust_limit, moon, k3, missions, figures, mismatch_figure, phase8_figure,
                  residual_checkpoints):
         step()
         print(f"{step.__name__} done", flush=True)

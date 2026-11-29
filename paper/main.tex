@@ -356,6 +356,25 @@ tracking of the $r_\text{ref} = 1000$~km design is limited by the velocity
 weight rather than by $\rho$, so we sweep $r_\text{ref} \in \{1000, 100,
 10\}$~km as well, \mmDesigns\ designs in total.
 
+The classical designs have no thrust limit, while the agents' action map
+(Section~\ref{sec:env}) is capped at $10^{-6}$~m/s$^2$. To see whether this
+asymmetry matters, we flew every classical design on the fuel--accuracy envelope
+of each comparison in this paper again, once as before and once capped at the
+agents' limit (\texttt{scripts/23}; \tlComparisons\ comparisons, 20 seeds each).
+While holding it does not matter: \tlHoldOver\ of the \tlHoldN\ envelope designs
+ever exceed the limit, all under the Moon, with a peak of \tlHoldPeak~m/s$^2$
+on at most \tlHoldDaysMax\,\% of the days, and capping them changes $\dv$ by at
+most \tlHoldDvMax\,\% and the mean distance by at most \tlHoldDistMax\,\%. In
+recovery from 1000~km it does: \tlAcqOver\ of \tlAcqN\ envelope designs exceed
+the limit, by up to \tlAcqPeakX$\times$ in the first days, and capped they
+spend up to \tlAcqDvMin\,\% less fuel but stay farther away (median
+$+\tlAcqDistMed$\,\% in mean distance), since they return more slowly. The
+recovery finding that no agent reaches the classical frontier still holds
+against the capped designs in \tlRecDomCapped\ of \tlRecCases\ RL cases; the
+\tlRecLost\ exceptions are residual agents, whose base controller is capped
+together with the correction. Recovery comparisons are therefore between an
+uncapped classical controller and capped agents, and favour the classical side.
+
 For the Moon (Section~\ref{sec:moon}) we add the textbook fix for a disturbance
 of known frequency, the internal model principle \cite{francis1976}.
 \emph{Harmonic-LQR} is Bias-LQR with a disturbance model of a constant plus
@@ -370,6 +389,7 @@ steady states. Without oscillators it is exactly Bias-LQR (a unit test checks
 this).
 
 \subsection{Reinforcement learning environment}
+\label{sec:env}
 
 The RL agents fly the same simulator through a Gymnasium interface. The
 observation has 8 values computed from the noisy estimate: position in units of
@@ -1112,7 +1132,9 @@ The problem is planar and holds the point itself, not a halo or Lissajous
 orbit, so the absolute $\dv$ values can be compared with real missions only in
 order of magnitude (Section~\ref{sec:missions}).
 Thrust is a small continuous push updated daily, rather than impulsive
-manoeuvres weeks apart. The unmodelled physics
+manoeuvres weeks apart. The agents' thrust is capped, the classical designs'
+is not; this is immaterial while holding but favours the classical side in
+recovery (Section~\ref{sec:lqi}). The unmodelled physics
 is limited to the eccentricity, SRP and a circular, coplanar Moon; the
 planets, the Moon's inclination and eccentricity, and a full ephemeris model
 are not included, and the SRP area-to-mass ratio is an assumption. The RL reward and the LQR cost are different
