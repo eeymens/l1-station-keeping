@@ -17,3 +17,14 @@ paper/*.fls
 paper/*.log
 paper/*.out
 paper/*.synctex.gz
+# Turkish report build files (paper/rapor_tr/rapor_tr.pdf itself is committed)
+paper/rapor_tr/*.aux
+paper/rapor_tr/*.bbl
+paper/rapor_tr/*.bcf
+paper/rapor_tr/*.blg
+paper/rapor_tr/*.fdb_latexmk
+paper/rapor_tr/*.fls
+paper/rapor_tr/*.log
+paper/rapor_tr/*.out
+paper/rapor_tr/*.run.xml
+paper/rapor_tr/*.toc

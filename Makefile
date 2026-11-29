@@ -8,6 +8,8 @@
 #                    sweeps ~1.5 h (18-20), K3 filter search ~3.5 h (21),
 #                    audit checks ~3.5 h (22-24), the rest minutes
 #   make paper       build paper/main.pdf (needs a LaTeX distribution)
+#   make rapor       build the Turkish TÜBİTAK 2204-A report paper/rapor_tr/rapor_tr.pdf
+#                    (needs LuaLaTeX, biber and biblatex-apa; see paper/rapor_tr/README.md)
 #   make train       retrain every RL agent from scratch (~13 h on one core,
 #                    plus ~20 h for the five LSTM agents;
 #                    results will differ slightly from the committed models)
@@ -17,7 +19,7 @@
 PYTHON ?= python
 S := scripts
 
-.PHONY: install test reproduce figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets paper train clean-paper
+.PHONY: install test reproduce figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets rapor-assets paper rapor train clean-paper
 
 install:
 	$(PYTHON) -m pip install -e ".[dev,rl]"
@@ -25,7 +27,7 @@ install:
 test:
 	L1_REQUIRE_RL=1 $(PYTHON) -m pytest -q
 
-reproduce: test figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets
+reproduce: test figures lqr evaluate mismatch phase8 phase9 missions k3 audit paper-assets rapor-assets
 
 # Phases 1-2: dynamics, Lagrange points, uncontrolled escape (seconds)
 figures:
@@ -93,8 +95,16 @@ paper-assets:
 paper: paper-assets
 	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
+# Turkish report: numbers/tables/figures converted from paper/generated (seconds)
+rapor-assets: paper-assets
+	$(PYTHON) $(S)/25_rapor_tr_assets.py
+
+rapor: rapor-assets
+	cd paper/rapor_tr && latexmk -lualatex -interaction=nonstopmode -halt-on-error rapor_tr.tex
+
 clean-paper:
 	cd paper && latexmk -C
+	cd paper/rapor_tr && latexmk -C rapor_tr.tex
 
 # Retraining overwrites models/ and the training logs. Each PPO run takes ~11 min
 # with 8 environments (domain-randomised phase-7 runs ~25 min); DQN runs ~22 min each.
