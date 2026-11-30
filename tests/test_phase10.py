@@ -271,3 +271,17 @@ def test_spatial_er3bp_matches_inertial_two_body_kepler():
     err_km = np.linalg.norm(X1 - sol.y[:3, -1]) / S.KM
     assert err_km < 1e-3                          # 1 m
     assert abs(xi1[2] - xi0[2]) > 1e-6            # the z motion is exercised
+
+
+def test_envelope_at_flags_the_staircase_region():
+    """Beyond the least accurate classical design the envelope is the cheapest design
+    (staircase rule): flagged, so a ratio there is read as "dominated or not" only."""
+    from cr3bp.evaluation3 import envelope_at
+    dist, dv = np.array([1.0, 2.0, 4.0]), np.array([3.0, 2.0, 1.0])
+    assert envelope_at(dist, dv, 2.0) == envelope_at(dist, dv, 2.0, flag=True)[0]
+    assert envelope_at(dist, dv, 3.0, flag=True)[1] is False
+    assert envelope_at(dist, dv, 4.0, flag=True) == (1.0, False)
+    v, stair = envelope_at(dist, dv, 8.0, flag=True)
+    assert v == 1.0 and stair is True
+    v, stair = envelope_at(dist, dv, 0.5, flag=True)
+    assert np.isnan(v) and stair is False
