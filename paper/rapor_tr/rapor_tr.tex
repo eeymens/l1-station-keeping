@@ -40,8 +40,8 @@
 {\Large\bfseries Güneş--Dünya L\textsubscript{1} Noktasında Yakıt Verimli Konum Korumada Pekiştirmeli Öğrenme ile Klasik Kontrolün Karşılaştırılması\par}
 \end{center}
 
-\textbf{Proje Ana Alanı:} \todoin{çağrıdaki ana alan listesinden seç}\par
-\textbf{Proje Tematik Alanı:} \todoin{çağrıdaki tematik alan listesinden seç}
+\textbf{Proje Ana Alanı:} Fizik\par
+\textbf{Proje Tematik Alanı:} Havacılık ve Uzay Bilimleri
 
 % ===========================================================================
 \section*{Özet}
@@ -62,8 +62,8 @@ basıncı eklendiğinde alan rastgeleleştirmeli PPO en iyi klasik tasarımın
 \mmDrHoldMin--\mmDrHoldMax\ katına yaklaşmış, fakat bozucu kestirimli klasik
 tasarımlar onu \mmRlRuns\ test durumunun \mmRlDominated\ tanesinde domine etmiştir. Klasik kestirimci üzerine öğrenilen artık
 düzeltme klasik Pareto cephesine ulaşmış, ama onu anlamlı ölçüde ilerletmemiştir.
-Tekrarlayan ağlı (LSTM) politika cepheye \%\lcSaveMinPct--\lcSaveMaxPct\
-yaklaşmış, klasik Kalman filtresi de ayarlanınca \lcCases\ durumun \the\numexpr\lcCases-\lcNondom\relax\ tanesinde domine edilmiştir. Ay'ın periyodik çekimi altında Ay ile eğitilen PPO, tutma senaryosunda
+Tekrarlayan ağlı (LSTM) politika cephenin \%\lcSaveMinPct--\lcSaveMaxPct\
+üstünde kalmış, klasik Kalman filtresi de ayarlanınca \lcCases\ durumun \the\numexpr\lcCases-\lcNondom\relax\ tanesinde domine edilmiştir. Ay'ın periyodik çekimi altında Ay ile eğitilen PPO, tutma senaryosunda
 Ay'ı modellemeyen klasik tasarımlardan daha az yakıt harcamış; Ay'ı modelleyen
 ve filtresi ayarlanan klasik kontrolcü ise bu farkı kapatmıştır. Sonuçlar, bu
 problemde pekiştirmeli öğrenmenin kazancının daha iyi kontrolden değil,
@@ -687,8 +687,8 @@ onlarca yıllıktır ve birkaç satır koddur; onunla klasik kontrolcüler sına
 şeyin Pareto cephesinde kalmıştır. Artık PÖ cepheye ulaşır; sıfır eylemin klasik
 kontrolcüyü geri verdiği, güvenilir bir klasik kontrolcü üzerinde öğrenilmiş bir
 düzeltme olarak pratikte değerlidir, ama PÖ'nün klasik kontrolü geçtiğinin kanıtı
-değildir. LSTM-PPO klasik yardım olmadan cepheye \%\lcSaveMinPct--\lcSaveMaxPct\
-yaklaşmış, ayarlı bir filtre onu yine domine etmiştir.
+değildir. LSTM-PPO klasik yardım olmadan cephenin \%\lcSaveMinPct--\lcSaveMaxPct\
+üstünde kalmış, ayarlı bir filtre onu yine domine etmiştir.
 
 \textbf{PÖ ne zaman yardım eder?} Ay, bu beklentinin sınandığı durumdur ve onu
 kısmen doğrular. Ay'ı modellemeyen klasik kontrolcülere karşı Ay ile eğitilen bir
@@ -724,8 +724,8 @@ kadar yaklaşmış, ama integral eylemli ya da bozucu kestirimli klasik kontrolc
 onu domine etmiştir. Artık PÖ cepheye ulaşmış ama onu ilerletmemiş, LSTM-PPO
 cepheye yaklaşmış ama ayarlı filtreyle domine edilmiştir. Ay altında, Ay ile
 eğitilen PPO Ay'ı modellemeyen klasik tasarımları tutmada geçmiş; Ay'ı modelleyen
-ve filtresi ayarlanan klasik tasarım ise \kThreeOf\ tohumdan \the\numexpr\kThreeOf-\kThreeFreshNd\relax\ tanesini domine etmiş, kalanına eşit
-olmuştur.
+ve filtresi ayarlanan klasik tasarım ise \kThreeOf\ tohumdan \the\numexpr\kThreeOf-\kThreeFreshNd\relax\ tanesini domine etmiş, kalanından ise
+istatistiksel olarak ayırt edilememiştir.
 
 % ===========================================================================
 \section{Öneriler}
