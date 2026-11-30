@@ -25,7 +25,7 @@ def test_spatial_sim_reproduces_planar_sim(k, moon):
     for _ in range(200):
         a.step(u)
         b.step(np.r_[u, 0.0])
-    assert np.abs(a.state - b.state[[0, 1, 3, 4]]).max() <= 1e-14 * np.abs(a.state).max()
+    assert np.abs(a.state - b.state[[0, 1, 3, 4]]).max() <= 1e-16 * np.abs(a.state).max()
     assert b.state[2] == 0.0 and b.state[5] == 0.0
 
 
@@ -224,3 +224,50 @@ def test_spatial_env_ekf_bias_uses_the_bias_lqg_filter():
         y, _ = sim.step(u)
     # SRP at k = 1 is ~6e-8 m/s^2: the bias features converge to ~0.6
     assert 0.3 < np.linalg.norm(f[14:]) < 0.9
+
+
+def test_spatial_er3bp_matches_inertial_two_body_kepler():
+    """The pulsating 3-D ER3BP (e = 0.0167) against an independent integration in
+    the inertial frame, the primaries on Kepler orbits: 30 days from the halo,
+    agreement well below 1 m (audit: 0.8 mm)."""
+    from scipy.integrate import solve_ivp
+    from cr3bp.perturbations import mean_from_true, true_from_mean
+    from cr3bp.spatial import rk4_er3bp3
+    from cr3bp.tasks import make_task
+    S = SUN_EARTH
+    mu, e = S.mu, 0.0167
+    xi0 = make_task("halo-se-l1").reference.state(0.0)
+    f0 = 0.4
+    T = 30.0 / S.time_days                        # mean motion 1: time = mean anomaly
+    f1 = true_from_mean(mean_from_true(f0, e) + T, e)
+    f1 += 2 * math.pi * round((f0 - f1) / (2 * math.pi))
+    xi1 = rk4_er3bp3(tuple(xi0), mu, e, 0.0, 0.0, 0.0, 0.0, f0, f1, 3000)
+
+    def frame(f):
+        c, s = math.cos(f), math.sin(f)
+        R = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+        dR = np.array([[-s, -c, 0.0], [c, -s, 0.0], [0.0, 0.0, 0.0]])
+        r = (1 - e * e) / (1 + e * c)
+        dr = (1 - e * e) * e * s / (1 + e * c) ** 2
+        fdot = (1 + e * c) ** 2 / (1 - e * e) ** 1.5
+        return R, dR, r, dr, fdot
+
+    R, dR, r, dr, fdot = frame(f0)
+    X0 = R @ (r * xi0[:3])
+    V0 = fdot * (dR @ (r * xi0[:3]) + R @ (dr * xi0[:3] + r * xi0[3:]))
+    M0 = mean_from_true(f0, e)
+
+    def rhs(t, s):
+        f = true_from_mean(M0 + t, e)
+        rr = (1 - e * e) / (1 + e * math.cos(f))
+        u = rr * np.array([math.cos(f), math.sin(f), 0.0])
+        d1, d2 = s[:3] + mu * u, s[:3] - (1 - mu) * u
+        a = -(1 - mu) * d1 / np.linalg.norm(d1) ** 3 - mu * d2 / np.linalg.norm(d2) ** 3
+        return np.r_[s[3:], a]
+
+    sol = solve_ivp(rhs, (0.0, T), np.r_[X0, V0], method="DOP853", rtol=1e-13, atol=1e-15)
+    R1, _, r1, _, _ = frame(f1)
+    X1 = R1 @ (r1 * np.asarray(xi1[:3]))
+    err_km = np.linalg.norm(X1 - sol.y[:3, -1]) / S.KM
+    assert err_km < 1e-3                          # 1 m
+    assert abs(xi1[2] - xi0[2]) > 1e-6            # the z motion is exercised
