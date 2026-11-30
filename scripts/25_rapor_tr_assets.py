@@ -22,8 +22,11 @@ Depo kökünden, 11_paper_assets.py'den sonra çalıştır (~10 s):
 import csv
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
+
+os.environ.setdefault("SOURCE_DATE_EPOCH", "0")      # byte-stable figure PDFs
 
 ROOT = Path(__file__).resolve().parents[1]
 GEN = ROOT / "paper" / "generated"
@@ -55,7 +58,7 @@ WORDS = {"four": "dört", "one": "bir", "two": "iki", "three": "üç", "five": "
 
 # Çeviriden sonra kalmasına izin verilen özel adlar ve Türkçe kelimeler.
 PROPER = {"SOHO", "WIND", "ACE", "JWST", "LQR", "LQI", "Bias", "Harmonic", "PPO", "DQN",
-          "EKF", "LQG", "Floquet",
+          "EKF", "BEKF", "LQG", "Floquet",
           "DR", "MEM", "RES", "LSTM", "M", "L", "Ay", "km", "m", "s", "d", "halo",
           "Lissajous"}
 TURKISH = set(WORDS.values()) | {
@@ -64,7 +67,7 @@ TURKISH = set(WORDS.values()) | {
     "ucuz", "Ay", "bu", "çalışma", "bütçe", "tutma", "ort", "geniş", "çevresinde", "Tutma",
     "Toparlanma", "ortalama", "std", "Yalnız", "Tüm", "hatalar", "Modellenmemiş", "kuvvet",
     "Başlangıç", "tutulan", "doy", "gün", "yıl", "AB", "önde", "arkada", "kararlı", "Routh",
-    "s", "ham", "Dünya"}
+    "s", "ham", "Dünya", "son"}
 
 _ALLOWED = PROPER | TURKISH
 
@@ -186,7 +189,11 @@ def table(name, expected, header, transform=None, ncols=None):
             cs = [tr_cell(c) for c in cells(s)]
             if transform:
                 cs = transform(cs)
+            if cs is None:                      # satır Türkçe tabloya alınmaz
+                continue
             lines.append(row(cs))
+    while lines and lines[-1] in (r"\addlinespace", r"\midrule"):
+        lines.pop()
     # yalnız gövde denetlenir: başlık zaten elle yazılmış Türkçe
     check_turkish(re.sub(r"\\multicolumn\{\d+\}\{[^}]*\}", " ", "\n".join(lines)),
                   f"tab_{name}_tr")
@@ -526,18 +533,20 @@ def fig_res_checkpoints():
 
 
 def tab_phase10():
-    """Faz 10: 12 punto için dar -- Δv ve mesafe sütunları çıkarılır (metinde var)."""
+    """Faz 10: 12 punto için dar -- Δv ve mesafe sütunları ve son kontrol noktası
+    satırları çıkarılır (metinde var)."""
     def tf(cs):
         task = (cs[0].replace("E--M", "Dünya--Ay"))
-        obs = {"raw": "ham", "EKF": "EKF"}[cs[1]]
-        return [task, obs, cs[4], cs[5], cs[6], cs[7], cs[8], cs[9]]
-    table("phase10", "89a2cc0c0b37", r"""
-\begin{tabular}{llcccccc}
+        if "^*" in cs[1]:                   # son kontrol noktaları metinde
+            return None
+        obs = cs[1].replace("raw", "ham")
+        return [task, obs] + cs[4:8]
+    table("phase10", "1f12b1865c3d", r"""
+\begin{tabular}{llcccc}
 \toprule
- & & \multicolumn{2}{c}{tüm klasikler} & \multicolumn{2}{c}{aynı bilgi}
- & \multicolumn{2}{c}{taze tohum} \\
-\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
-Görev & Gözlem & $\times$ zarf & d.e. & $\times$ zarf & d.e. & $\times$ zarf & d.e. \\
+ & & \multicolumn{2}{c}{test tohumları} & \multicolumn{2}{c}{taze tohumlar} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Görev & Gözlem & tüm klasik & filtresiz/li & tüm klasik & filtresiz/li \\
 """, transform=tf)
 
 

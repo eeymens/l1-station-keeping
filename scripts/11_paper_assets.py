@@ -19,10 +19,13 @@ Run from the repository root (~1 min, needs the ``rl`` extra):
 import csv
 import json
 import math
+import os
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+
+os.environ.setdefault("SOURCE_DATE_EPOCH", "0")      # byte-stable figure PDFs
 
 from cr3bp import MU_SUN_EARTH, lagrange_points, stability
 from cr3bp.constants import AU_KM, TIME_UNIT_DAYS
@@ -672,6 +675,13 @@ $k$ & LQR & Bias-LQR & PPO & DR-PPO & PPO & DR-PPO \\
 
 
 
+def _savefig(fig, name):
+    """Byte-stable PDFs: no creation date or producer in the metadata (with
+    SOURCE_DATE_EPOCH set at import, see the top of this file)."""
+    fig.savefig(ROOT / "figures" / name, metadata={"CreationDate": None, "ModDate": None,
+                                                  "Producer": None, "Creator": None})
+
+
 def _style():
     import matplotlib.pyplot as plt
     plt.rcParams.update({
@@ -743,7 +753,7 @@ def figures():
     fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.01), handletextpad=0.3, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0.13, 1, 1))
-    fig.savefig(ROOT / "figures" / "paper_seed_study.pdf")
+    _savefig(fig, "paper_seed_study.pdf")
     plt.close(fig)
 
     # robustness: fuel vs noise, kept vs offset, accuracy vs unmodelled force
@@ -796,7 +806,7 @@ def figures():
     fig.legend(h, lab, loc="lower center", ncol=5, frameon=False, bbox_to_anchor=(0.5, -0.02),
                handletextpad=0.4, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0.08, 1, 1), w_pad=1.2)
-    fig.savefig(ROOT / "figures" / "paper_robustness.pdf")
+    _savefig(fig, "paper_robustness.pdf")
     plt.close(fig)
 
 
@@ -929,7 +939,7 @@ def mismatch_figure():
     h, lab = axes[0, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=5, frameon=False, bbox_to_anchor=(0.5, -0.01))
     fig.tight_layout(rect=(0, 0.05, 1, 1), w_pad=0.8, h_pad=0.8)
-    fig.savefig(ROOT / "figures" / "paper_mismatch.pdf")
+    _savefig(fig, "paper_mismatch.pdf")
     plt.close(fig)
 
 
@@ -980,7 +990,7 @@ def phase8_figure():
     fig.legend(h, lab, loc="lower center", ncol=7, frameon=False, bbox_to_anchor=(0.5, -0.01),
                columnspacing=0.9, handletextpad=0.3)
     fig.tight_layout(rect=(0, 0.05, 1, 1), w_pad=0.8, h_pad=0.8)
-    fig.savefig(ROOT / "figures" / "paper_phase8.pdf")
+    _savefig(fig, "paper_phase8.pdf")
     plt.close(fig)
 
 
@@ -1451,13 +1461,33 @@ def residual_checkpoints():
     h, lab = axes[0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.01))
     fig.tight_layout(rect=(0, 0.1, 1, 1))
-    fig.savefig(ROOT / "figures" / "paper_res_checkpoints.pdf")
+    _savefig(fig, "paper_res_checkpoints.pdf")
     plt.close(fig)
 
 
 # ---------------------------------------------------------------- phase 10
-P10_FAMS = {"PPO halo": "HaloRaw", "PPO-EKF halo": "HaloEkf", "PPO EM-L1": "EmOneRaw",
-            "PPO-EKF EM-L1": "EmOneEkf", "PPO EM-L2": "EmTwoRaw", "PPO-EKF EM-L2": "EmTwoEkf"}
+P10_FAMS = {"PPO halo": "HaloRaw", "PPO-EKF halo": "HaloEkf", "PPO-BEKF halo": "HaloBekf",
+            "PPO EM-L1": "EmOneRaw", "PPO-EKF EM-L1": "EmOneEkf", "PPO EM-L2": "EmTwoRaw",
+            "PPO-EKF EM-L2": "EmTwoEkf"}
+P10_OBS = {"Raw": "raw", "Ekf": "EKF", "Bekf": "BEKF"}
+
+
+def _finite(v):
+    return [x for x in v if math.isfinite(x)]
+
+
+def _p10_range(v, flags=(), nd=2):
+    """min--max of the finite values; "(n)" when only n are finite (the others more accurate
+    than every design of that envelope); a dagger when a value uses the staircase rule."""
+    f = _finite(v)
+    if not f:
+        return "--"
+    out = f"{min(f):.{nd}f}--{max(f):.{nd}f}"
+    if len(f) < len(v):
+        out += f" ({len(f)})"
+    if any(flags):
+        out += r"$^\dagger$"
+    return out
 P10_K = {"0.0": "Kzero", "1.0": "Kone"}
 P10_SC = {"holding": "Hold", "acquisition": "Acq"}
 NAV_TAG = {0.1: "Fpointone", 0.3: "Fpointthree", 1.0: "Fone", 3.0: "Fthree", 10.0: "Ften"}
@@ -1543,7 +1573,6 @@ def phase10():
     # agents, test seeds (both scenarios) and fresh seeds (holding)
     rows = load("phase10.csv")
     fresh = load("phase10_fresh.csv")
-    lines = []
     for fam, ftag in P10_FAMS.items():
         for k in ("0.0", "1.0"):
             for sc, stag in P10_SC.items():
@@ -1555,11 +1584,16 @@ def phase10():
                 pre = f"px{ftag}{P10_K[k]}{stag}"
                 nd = int(len(sel) - sum(f("dominated")))
                 snd = int(len(sel) - sum(f("same_info_dominated")))
-                macro(pre + "EnvMin", num(min(f("envelope_ratio")), 2))
-                macro(pre + "EnvMax", num(max(f("envelope_ratio")), 2))
+                ef = _finite(f("envelope_ratio"))
+                macro(pre + "EnvMin", num(min(ef), 2))
+                macro(pre + "EnvMax", num(max(ef), 2))
+                macro(pre + "EnvN", str(len(ef)))
                 macro(pre + "Nondom", str(nd))
-                macro(pre + "SameMin", num(min(f("same_info_ratio")), 2))
-                macro(pre + "SameMax", num(max(f("same_info_ratio")), 2))
+                sf = _finite(f("same_info_ratio"))
+                macro(pre + "SameMin", num(min(sf), 2))
+                macro(pre + "SameMax", num(max(sf), 2))
+                macro(pre + "SameN", str(len(sf)))
+                macro(pre + "SameNan", str(len(sel) - len(sf)))
                 macro(pre + "SameNondom", str(snd))
                 macro(pre + "DvMin", num(min(f("dv_mps")), 2))
                 macro(pre + "DvMax", num(max(f("dv_mps")), 2))
@@ -1571,34 +1605,15 @@ def phase10():
                 g = lambda c: [float(r[c]) for r in fr]  # noqa: E731
                 fnd = int(len(fr) - sum(g("dominated")))
                 fpre = f"pf{ftag}{P10_K[k]}"
-                macro(fpre + "EnvMin", num(min(g("envelope_ratio")), 2))
-                macro(fpre + "EnvMax", num(max(g("envelope_ratio")), 2))
+                macro(fpre + "EnvMin", num(min(_finite(g("envelope_ratio"))), 2))
+                macro(fpre + "EnvMax", num(max(_finite(g("envelope_ratio"))), 2))
                 macro(fpre + "Nondom", str(fnd))
-                where = (rf"halo, $k_{{\mathrm{{SRP}}}}={int(float(k))}$" if "Halo" in ftag
-                         else r"E--M $L_1$" if "One" in ftag else r"E--M $L_2$")
-                obs = "EKF" if "Ekf" in ftag else "raw"
-                rng_ = lambda v, nd_=2: f"{min(v):.{nd_}f}--{max(v):.{nd_}f}"  # noqa: E731
-                lines.append(
-                    rf"{where} & {obs} & {rng_(f('dv_mps'))} & {rng_(f('mean_dist_km'))} & "
-                    rf"{rng_(f('envelope_ratio'))} & {nd}/{len(sel)} & "
-                    rf"{rng_(f('same_info_ratio'))} & {snd}/{len(sel)} & "
-                    rf"{rng_(g('envelope_ratio'))} & {fnd}/{len(fr)} \\")
-    write_table("tab_phase10.tex", r"""
-\begin{tabular}{llcccccccc}
-\toprule
-& & & & \multicolumn{2}{c}{all classical} & \multicolumn{2}{c}{same information}
-& \multicolumn{2}{c}{fresh seeds} \\
-\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
-Task & Obs. & $\dv$ [m/s] & dist. [km] & $\times$ env. & not dom. & $\times$ env. & not dom.
-& $\times$ env. & not dom. \\
-\midrule
-""" + "\n".join(lines) + r"""
-\bottomrule
-\end{tabular}""")
     # halo agents: where the selected checkpoints come from
     steps = []
-    for fam in ("halo", "haloekf"):
+    for fam in ("halo", "haloekf", "halobekf"):
         for sd in range(5):
+            if not (EXP / f"ppo_{fam}_s{sd}_training.csv").exists():
+                continue
             tr = load(f"ppo_{fam}_s{sd}_training.csv")
             steps.append(int(max(tr, key=lambda r: float(r["score"]))["step"]))
     macro("hlBestStepMin", f"{min(steps) // 1000}k")
@@ -1653,10 +1668,237 @@ Task & Obs. & $\dv$ [m/s] & dist. [km] & $\times$ env. & not dom. & $\times$ env
             macro(pre + "Min", num(np.nanmin(g("ratio_all")), 3))
             macro(pre + "Max", num(np.nanmax(g("ratio_all")), 3))
             macro(pre + "Nondom", str(int(len(sel) - sum(g("dominated_all")))))
-            lq = [v for v in g("ratio_lqr") if math.isfinite(v)]
+            # ratios beyond the least accurate LQR design (staircase rule) only say
+            # "not dominated" and are left out
+            lq = [v for v, st in zip(g("ratio_lqr"), g("staircase_lqr"))
+                  if math.isfinite(v) and not st]
             if lq:
                 macro(pre + "LqrMin", num(min(lq), 2))
                 macro(pre + "LqrMax", num(max(lq), 2))
+
+
+def _p10_where(fam, k):
+    if "halo" in fam:
+        return rf"halo, $k={int(float(k))}$"
+    return r"E--M $L_1$" if "L1" in fam else r"E--M $L_2$"
+
+
+def phase10_audit():
+    """Phase 10 audit (scripts/29 --per-family/--fresh-same-info/--final, 30 --extended,
+    31): per-family envelopes, the unfiltered/filtered comparison on fresh seeds, the
+    last checkpoints, symmetric tails, classical thrust; and the phase 10 table."""
+    from cr3bp.perturbations import SRP_DEFAULT_MPS2
+    from cr3bp.spatial import SUN_EARTH
+    pf = load("phase10_per_family.csv")
+    rows = load("phase10.csv")
+    fresh = load("phase10_fresh.csv")
+    fsame = load("phase10_fresh_same.csv")
+    final = load("phase10_final.csv")
+
+    def pfsel(fam, k, sc, seeds, against):
+        return [r for r in pf if r["family"] == fam and r["k_srp"] == k and r["scenario"] == sc
+                and r["seeds"] == seeds and r["against"] == against]
+
+    # each family alone (K1: the raw LQR alone dominates the raw halo agents without SRP)
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            for sc, stag in P10_SC.items():
+                sel = pfsel(fam, k, sc, "test", "LQR")
+                if not sel:
+                    continue
+                v = _finite([float(r["ratio"]) for r in sel])
+                pre = f"px{ftag}{P10_K[k]}{stag}Lqr"
+                if v:
+                    macro(pre + "Min", num(min(v), 2))
+                    macro(pre + "Max", num(max(v), 2))
+                macro(pre + "Nondom", str(int(len(sel) - sum(float(r["dominated"])
+                                                               for r in sel))))
+    # BEKF agents more accurate than every classical design (halo, k = 1, holding)
+    nan = [r for r in rows if r["family"] == "PPO-BEKF halo" and r["k_srp"] == "1.0"
+           and r["scenario"] == "holding" and not math.isfinite(float(r["envelope_ratio"]))]
+    if nan:
+        macro("pxHaloBekfKoneNanDvMin", num(min(float(r["dv_mps"]) for r in nan), 2))
+        macro("pxHaloBekfKoneNanDvMax", num(max(float(r["dv_mps"]) for r in nan), 2))
+        macro("pxHaloBekfKoneNanDistMax", num(max(float(r["mean_dist_km"]) for r in nan), 2))
+    cl = [r for r in load("phase10_classical_halo-se-l1.csv") if r["k_srp"] == "1.0"
+          and r["scenario"] == "holding" and float(r["survival"]) == 1.0]
+    acc = min(cl, key=lambda r: float(r["mean_dist_km"]))
+    macro("hlOneMostAccDist", num(float(acc["mean_dist_km"]), 2))
+    macro("hlOneMostAccDv", num(float(acc["dv_mps"]), 2))
+    if nan:
+        macro("pxHaloBekfKoneNanExtraPct", num(100 * (max(float(r["dv_mps"]) for r in nan)
+                                                      / float(acc["dv_mps"]) - 1), 0))
+    # O6: the EKF agents at both Earth-Moon points, test and fresh seeds
+    em = [float(r["envelope_ratio"]) for r in rows if r["family"] in
+          ("PPO-EKF EM-L1", "PPO-EKF EM-L2") and r["scenario"] == "holding"]
+    macro("pxEmEkfHoldEnvMin", num(min(em), 2))
+    macro("pxEmEkfHoldEnvMax", num(max(em), 2))
+    em = [float(r["envelope_ratio"]) for r in fresh if r["family"] in
+          ("PPO-EKF EM-L1", "PPO-EKF EM-L2")]
+    macro("pfEmEkfEnvMin", num(min(em), 2))
+    macro("pfEmEkfEnvMax", num(max(em), 2))
+    # O2: cancelling SRP at the halo's mean Sun distance (~L1) for a year
+    S = SUN_EARTH
+    r_au = abs(S.point("L1")[0] + S.mu)
+    macro("srpCancelDv", num(SRP_DEFAULT_MPS2 / r_au ** 2 * 365.25 * 86400, 1))
+    # navigation sweep: dominated by the raw LQR alone
+    nn = load("nav_noise.csv")
+    for f, ftag in NAV_TAG.items():
+        for fam, ctag in NAV_FAM.items():
+            sel = [r for r in nn if float(r["nav"]) == f and r["family"] == fam
+                   and r["scenario"] == "holding"]
+            if sel:
+                macro(f"nn{ctag}{ftag}LqrDom", str(int(sum(float(r["dominated_lqr"])
+                                                         for r in sel))))
+    macro("nnDrAcqLqrDomMin", str(int(min(
+        sum(float(r["dominated_lqr"]) for r in nn if float(r["nav"]) == f
+            and r["family"] == "DR-PPO" and r["scenario"] == "acquisition")
+        for f in NAV_TAG))))
+    # O3: unfiltered / filtered families on the fresh seeds
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            sel = [r for r in fsame if r["family"] == fam and r["k_srp"] == k]
+            if not sel:
+                continue
+            v = _finite([float(r["same_info_ratio"]) for r in sel])
+            pre = f"pg{ftag}{P10_K[k]}Same"
+            macro(pre + "Min", num(min(v), 2))
+            macro(pre + "Max", num(max(v), 2))
+            macro(pre + "N", str(len(v)))
+            macro(pre + "Nondom", str(int(len(sel) - sum(float(r["dominated"]) for r in sel))))
+    # O8: last checkpoints
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            for seeds, ttag in (("test", "Test"), ("fresh", "Fresh")):
+                for sc, stag in P10_SC.items():
+                    sel = [r for r in final if r["family"] == fam and r["k_srp"] == k
+                           and r["seeds"] == seeds and r["scenario"] == sc]
+                    if not sel:
+                        continue
+                    g = lambda c: [float(r[c]) for r in sel]  # noqa: E731
+                    pre = f"pq{ftag}{P10_K[k]}{ttag}{stag}"
+                    v = _finite(g("envelope_ratio"))
+                    if v:
+                        macro(pre + "EnvMin", num(min(v), 2))
+                        macro(pre + "EnvMax", num(max(v), 2))
+                    macro(pre + "EnvN", str(len(v)))
+                    macro(pre + "Nondom", str(int(len(sel) - sum(g("dominated")))))
+                    macro(pre + "DvMin", num(min(g("dv_mps")), 2))
+                    macro(pre + "DvMax", num(max(g("dv_mps")), 2))
+                    macro(pre + "DistMin", num(min(g("mean_dist_km")), 2))
+                    macro(pre + "DistMax", num(max(g("mean_dist_km")), 2))
+                    if seeds == "test" or sc == "holding":
+                        v = _finite(g("same_info_ratio"))
+                        if v:
+                            macro(pre + "SameMin", num(min(v), 2))
+                            macro(pre + "SameMax", num(max(v), 2))
+                        macro(pre + "SameNondom",
+                              str(int(len(sel) - sum(g("same_info_dominated")))))
+    lost = [r for r in final if float(r["survival"]) < 1.0]
+    macro("pqLostModels", str(len({r["model"] for r in lost})))
+    assert all(r["scenario"] == "acquisition" for r in lost), "text: lost in recovery only"
+    # O5: tails on the same fresh seeds
+    te = load("phase10_tails_extended.csv")
+    des = [r for r in te if r["kind"] == "design"]
+    halo = [r for r in te if r["kind"] == "agent"]
+    macro("pTailDesigns", str(len({(r["task"], r["k_srp"], r["name"]) for r in des})))
+    macro("pTailClassicalMax", num(max(float(r["max_over_median"]) for r in des), 1))
+    macro("pTailClassicalAbove", str(sum(int(r["n_above_10x_median"]) > 0 for r in des)))
+    macro("pTailHaloOf", str(len(halo)))
+    macro("pTailHaloAbove", str(sum(int(r["n_above_10x_median"]) > 0 for r in halo)))
+    macro("pTailHaloEpisodes", str(sum(int(r["n_above_10x_median"]) for r in halo)))
+    w = max(halo, key=lambda r: float(r["max_over_median"]))
+    macro("pTailHaloMax", num(float(w["max_over_median"]), 1))
+    macro("pTailHaloWorstMedian", num(float(w["median_dv_mps"]), 3))
+    macro("pTailHaloWorstDv", num(float(w["max_dv_mps"]), 2))
+    macro("pTailHaloRawEkfMax", num(max(float(r["max_over_median"]) for r in halo
+                                        if "bekf" not in r["name"]), 1))
+    # classical thrust (scripts/31): the envelope designs each agent is compared with
+    # (the two envelope designs on either side of its accuracy)
+    th = load("phase10_classical_thrust.csv")
+    used = set()
+    for task in ("halo-se-l1", "point-em-l1", "point-em-l2"):
+        cl = load(f"phase10_classical_{task}.csv")
+        dist = {(r["family"], r["params"], r["k_srp"], r["scenario"]): float(r["mean_dist_km"])
+                for r in cl}
+        for a in [r for r in rows if r["task"] == task]:
+            env = sorted(((dist[(r["family"], r["params"], r["k_srp"], r["scenario"])], r)
+                          for r in th if r["task"] == task and r["k_srp"] == a["k_srp"]
+                          and r["scenario"] == a["scenario"]), key=lambda x: x[0])
+            d = float(a["mean_dist_km"])
+            below = [r for x, r in env if x <= d]
+            above = [r for x, r in env if x > d]
+            for r in below[-1:] + above[:1]:
+                used.add((r["task"], r["k_srp"], r["scenario"], r["family"], r["params"]))
+    th = [r for r in th if (r["task"], r["k_srp"], r["scenario"], r["family"], r["params"]) in used]
+    for tag, tasks in (("Halo", ("halo-se-l1",)), ("Em", ("point-em-l1", "point-em-l2"))):
+        for sc, stag in (("holding", "Hold"), ("acquisition", "Acq")):
+            sel = [r for r in th if r["task"] in tasks and r["scenario"] == sc]
+            macro(f"thr{tag}{stag}Max", f"${sci(max(float(r['max_u_mps2']) for r in sel), 2)}$")
+            macro(f"thr{tag}{stag}Pct", num(100 * max(float(r["frac_above_limit"])
+                                                      for r in sel), 1))
+        macro(f"thr{tag}Limit", f"${sci(float(sel[0]['agent_limit_mps2']), 1)}$")
+
+    # the table: test (all / own kind), fresh (all / own kind); selected and last checkpoints
+    def flags(fam, k, seeds, against):
+        return [float(r["staircase"]) == 1.0 for r in pfsel(fam, k, "holding", seeds, against)]
+
+    def line(where, obs, dv, di, e, ef, nd, s, sf, snd, fe, fef, fnd, fs, fsf, fsnd, n):
+        return (rf"{where} & {obs} & {_p10_range(dv)} & {_p10_range(di)} & "
+                rf"{_p10_range(e, ef)} [{nd}] & {_p10_range(s, sf)} [{snd}] & "
+                rf"{_p10_range(fe, fef)} [{fnd}] & {_p10_range(fs, fsf)} [{fsnd}] \\")
+
+    lines = []
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            sel = [r for r in rows if r["family"] == fam and r["k_srp"] == k
+                   and r["scenario"] == "holding"]
+            if not sel:
+                continue
+            fr = [r for r in fresh if r["family"] == fam and r["k_srp"] == k]
+            fs = [r for r in fsame if r["family"] == fam and r["k_srp"] == k]
+            f = lambda c, x=sel: [float(r[c]) for r in x]  # noqa: E731
+            lines.append(line(
+                _p10_where(fam, k), P10_OBS[ftag[4:] if "Halo" in ftag else ftag[5:]],
+                f("dv_mps"), f("mean_dist_km"), f("envelope_ratio"),
+                flags(fam, k, "test", "all"), int(len(sel) - sum(f("dominated"))),
+                f("same_info_ratio"), flags(fam, k, "test", "same"),
+                int(len(sel) - sum(f("same_info_dominated"))),
+                f("envelope_ratio", fr), flags(fam, k, "fresh", "all"),
+                int(len(fr) - sum(f("dominated", fr))),
+                f("same_info_ratio", fs), [float(r["staircase"]) == 1.0 for r in fs],
+                int(len(fs) - sum(f("dominated", fs))), len(sel)))
+    lines.append(r"\addlinespace")
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            t = [r for r in final if r["family"] == fam and r["k_srp"] == k
+                 and r["seeds"] == "test" and r["scenario"] == "holding"]
+            fr = [r for r in final if r["family"] == fam and r["k_srp"] == k
+                  and r["seeds"] == "fresh" and r["scenario"] == "holding"]
+            if not t:
+                continue
+            f = lambda c, x=t: [float(r[c]) for r in x]  # noqa: E731
+            st = lambda c, x=t: [float(r[c]) == 1.0 for r in x]  # noqa: E731
+            lines.append(line(
+                _p10_where(fam, k), P10_OBS[ftag[4:]] + "$^*$", f("dv_mps"),
+                f("mean_dist_km"), f("envelope_ratio"), st("staircase"),
+                int(len(t) - sum(f("dominated"))), f("same_info_ratio"),
+                st("same_info_staircase"), int(len(t) - sum(f("same_info_dominated"))),
+                f("envelope_ratio", fr), st("staircase", fr),
+                int(len(fr) - sum(f("dominated", fr))), f("same_info_ratio", fr),
+                st("same_info_staircase", fr), int(len(fr) - sum(f("same_info_dominated", fr))),
+                len(t)))
+    write_table("tab_phase10.tex", r"""
+\begin{tabular}{llcccccc}
+\toprule
+& & & & \multicolumn{2}{c}{test seeds} & \multicolumn{2}{c}{fresh seeds} \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Task & Obs. & $\dv$ [m/s] & dist. [km] & all classical & unfilt./filt. & all classical
+& unfilt./filt. \\
+\midrule
+""" + "\n".join(lines) + r"""
+\bottomrule
+\end{tabular}""")
 
 
 def phase10_figure():
@@ -1721,7 +1963,7 @@ def phase10_figure():
     ax.legend(frameon=False, fontsize=6)
     _plain_log(ax)
     fig.tight_layout(w_pad=0.8)
-    fig.savefig(ROOT / "figures" / "paper_phase10.pdf")
+    _savefig(fig, "paper_phase10.pdf")
     plt.close(fig)
 
 
@@ -1729,7 +1971,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for step in (dynamics, lqr_phase3, comparison, ratios, robustness, thrust_logs,
                  hyperparameters, mismatch, phase8, lstm, lstm_check, thrust_limit, moon, k3, missions, figures, mismatch_figure, phase8_figure,
-                 residual_checkpoints, phase10, phase10_figure):
+                 residual_checkpoints, phase10, phase10_audit, phase10_figure):
         step()
         print(f"{step.__name__} done", flush=True)
     text = "% Generated by scripts/11_paper_assets.py -- do not edit by hand.\n"
