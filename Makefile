@@ -12,7 +12,7 @@
 #   make rapor       build the Turkish TÜBİTAK 2204-A report paper/rapor_tr/rapor_tr.pdf
 #                    (needs LuaLaTeX, biber and biblatex-apa; see paper/rapor_tr/README.md)
 #   make train       retrain every RL agent from scratch (~13 h on one core,
-#                    plus ~20 h for the five LSTM agents; the 35 phase-10
+#                    plus ~20 h for the five LSTM agents; the 40 phase-10
 #                    agents are trained on CI, .github/workflows/train-phase10.yml;
 #                    results will differ slightly from the committed models)
 #
@@ -98,7 +98,12 @@ phase10:
 	$(PYTHON) $(S)/27_phase10_classical.py
 	$(PYTHON) $(S)/28_nav_noise.py
 	$(PYTHON) $(S)/29_phase10_compare.py
+	$(PYTHON) $(S)/29_phase10_compare.py --fresh-same-info
+	$(PYTHON) $(S)/29_phase10_compare.py --final
+	$(PYTHON) $(S)/29_phase10_compare.py --per-family
 	$(PYTHON) $(S)/30_phase10_tails.py
+	$(PYTHON) $(S)/30_phase10_tails.py --extended
+	$(PYTHON) $(S)/31_phase10_classical_thrust.py
 
 # Phase 6: every number and table in the paper, from experiments/*.csv
 paper-assets:

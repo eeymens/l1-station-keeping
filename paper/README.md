@@ -14,10 +14,13 @@ What is still typed in `main.tex` by hand, on purpose:
   offset; phase 10's settings (Az = 120 000 km, control every 6 h and the
   3 × 10⁻⁵ m/s² limit and 100 km recovery offset at Earth–Moon, the SRP range
   [0, 2] in training, the navigation factors 0.1–10, the 0.6 km and 500k-step
-  thresholds used in the text) and SOHO's A_y ≈ 670 000 km from the mission
-  table's source;
+  thresholds used in the text, the 25 % near-envelope margin for the fresh
+  seeds, the 3M-step training length of the "final" checkpoints, and the BEKF
+  agents' filter: bias walk 10⁻¹¹ m/s², bias features in units of 10⁻⁷ m/s²)
+  and SOHO's A_y ≈ 670 000 km from the mission table's source;
 - test tolerances quoted from `tests/` ("better than 1 m after 30 days" for
-  the ER3BP and Moon checks against an inertial integration);
+  the ER3BP and Moon checks against an inertial integration, also in 3-D;
+  "10⁻¹⁶ relative" for the spatial simulator restricted to the plane);
 - one reading of a figure: "below about 0.4 km the navigation error sets a
   floor" (Fig. `lqr_pareto`);
 - a quoted source value: the ~16-day doubling time of the correction cost
