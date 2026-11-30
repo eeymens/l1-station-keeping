@@ -31,6 +31,7 @@ The Sun–Earth L1 point sits about 1.49 million km sunward of Earth. It is an e
 | 7 | Model mismatch: elliptic Earth orbit + solar radiation pressure, LQI and Kalman bias-estimating LQR, domain-randomised PPO (5 seeds) | Done |
 | 8 | RL with memory and residual RL on Bias-LQR (5 seeds each), confirmation on fresh seeds and a dense classical frontier search | Done |
 | 9 | The Moon (Harmonic-LQR, RL trained with the Moon, dense search, fresh-seed confirmation); plausibility check against flown missions; recurrent (LSTM) PPO, 5 seeds | Done |
+| 10 | 3-D simulator for any CR3BP system; SOHO-like halo orbit (periodic LQR, Floquet, EKF/LQG); navigation-error sweep (0.1–10×); Earth–Moon L1/L2; 35 PPO agents (raw or EKF observations), fresh-seed check | Done |
 
 ## Results
 
@@ -258,6 +259,14 @@ Turkish notes: [`docs/faz9_notlar.md`](docs/faz9_notlar.md).
 **Current simplifications.** The spacecraft holds the L1 point itself; real missions fly halo or Lissajous orbits around it (to keep the Sun out of the antenna beam). Motion is planar, and thrust is a low, continuous push updated daily rather than impulsive burns weeks apart. These are deliberate, so LQR and RL are compared on identical, controlled conditions.
 
 **Thrust limit (audit Ö7).** The RL agents are capped at 1e-6 m/s², the classical designs are not. `scripts/23_classical_thrust_limit.py` re-flies every classical envelope design capped: while holding only 53 of 2,833 ever exceed the cap (peak 1.7e-6 m/s², all under the Moon) and capping changes Δv by ≤ 0.05 %, so the holding results stand as they are. In recovery 438 of 584 exceed it (up to 355×); capped they come back more slowly. RL is still dominated in 194 of 200 recovery cases against the capped designs (the 6 exceptions are residual agents), but the recovery comparison favours the classical side.
+
+**Phase 10: halo orbit, navigation error, Earth–Moon** (`docs/faz10_notlar.md`, `scripts/26`–`30`)
+
+- **Halo orbit** (Sun–Earth L1, Az = 120,000 km, period 177.9 d, Ay = 665,385 km, SOHO-like; Floquet multiplier 1735, e-fold 23.8 d). In the CR3BP a Kalman filter is what matters, and the Floquet-EKF / LQG frontier is 8–30× cheaper than the PPO agents. With SRP every controller pays ~1.9 m/s per year to cancel it; Bias-LQG holds 0.7 km for 1.91 m/s (SOHO 1996–2000: just over 2 m/s); agents are 1.07–1.21× that and dominated. Following the CR3BP halo rigidly with Earth's eccentricity costs ~30 m/s per year, which is why missions design the reference in an ephemeris model (not done here). Halo agents are early checkpoints (8 of 10 selected at ≤ 500k steps).
+- **Navigation error** (planar L1, k = 1, error × 0.1–10): DR-PPO goes from ~1.0× the classical (Kalman) envelope at 0.1× to 2.9–5.1× at 10×; noise-randomised training helps a little, RES-PPO on top of the Kalman filter stays at ~1.01–1.03×. Against a raw-data LQR, PPO is cheaper at moderate noise.
+- **Earth–Moon L1/L2** (e-fold 1.5 / 2.0 days, control every 6 h): navigation noise dominates (raw LQR 4.0 m/s per year at L1, LQG 0.44). Raw PPO spends 0.52–0.71× the fuel of the classical controllers that see the same raw data (undominated by them), but ~6× the Kalman-filtered envelope. Given the EKF estimate, PPO comes within 1.04–1.32× of it on test seeds; on fresh seeds a few episodes fall into a thrust limit cycle (up to ~92 m/s in a year) — a tail the classical controllers do not have.
+
+Same pattern as phases 1–9: with the same raw information RL beats a generic classical controller (Earth–Moon, halo with SRP); with a Kalman filter, a force estimator or the Floquet structure the classical side is at least as good — on the halo without SRP even the raw-data Floquet controller beats the agents 5–12×.
 
 ## The model
 

@@ -66,6 +66,11 @@ def load_agent(name):
     return env, SpatialPolicyController(env, lambda f: model.predict(f, deterministic=True)[0])
 
 
+def _one_thread():
+    import torch
+    torch.set_num_threads(1)          # two workers on two cores: no oversubscription
+
+
 def fly_agent(job):
     name, task_name, k, seeds, scen = job
     env, ctrl = load_agent(name)
@@ -144,8 +149,8 @@ def main():
     # ---- 1. test seeds
     jobs = [(name, task, k, tuple(TEST_SEEDS), ("holding", "acquisition"))
             for fam, task, name in agents for k in c27.K_SRP[task]]
-    with Pool(args.workers) as pool:
-        flown = dict(pool.map(fly_agent, jobs))
+    with Pool(args.workers, initializer=_one_thread) as pool:
+        flown = dict(pool.imap_unordered(fly_agent, jobs))
     classical = {t: read_perseed(t) for t in {a[1] for a in agents}}
     out, per_agent = [], []
     for fam, task, name in agents:
@@ -186,9 +191,10 @@ def main():
     print(f"fresh seeds: {len(djobs)} near-envelope designs", flush=True)
     ajobs = [(name, task, k, tuple(FRESH_SEEDS), ("holding",))
              for fam, task, name in agents for k in c27.K_SRP[task]]
-    with Pool(args.workers) as pool:
-        dres = dict(pool.map(fly_design, djobs))
-        ares = dict(pool.map(fly_agent, ajobs))
+    with Pool(args.workers, initializer=_one_thread) as pool:
+        dres = dict(pool.imap_unordered(fly_design, djobs))
+        print("fresh seeds: designs flown", flush=True)
+        ares = dict(pool.imap_unordered(fly_agent, ajobs))
     fresh_cls = defaultdict(dict)
     for (task, k, fam, params, seeds, sc), rows in dres.items():
         fresh_cls[(task, k)][(fam, params)] = {r["seed"]: (int(r["survived"]), r["dv_mps"],

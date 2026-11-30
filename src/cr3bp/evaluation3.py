@@ -86,8 +86,11 @@ def score3(summary):
 
 
 def envelope_at(dist, dvs, d):
-    """Pareto envelope of classical (dist, dv) points, log-log interpolated at d
-    (NaN outside the swept range) - as in scripts/14 and 24."""
+    """Pareto envelope of classical (dist, dv) points, log-log interpolated at d,
+    as in scripts/14 and 24. Beyond the least accurate classical design it is
+    the cheapest design at all (every design is then at least as accurate as d:
+    the staircase rule of scripts/12); NaN when d is more accurate than every
+    classical design."""
     order = np.lexsort((dvs, dist))
     x, y, best = [], [], np.inf
     for i in order:
@@ -97,6 +100,8 @@ def envelope_at(dist, dvs, d):
             best = dvs[i]
     lx = np.log10(d)
     x, y = np.log10(x), np.log10(y)
-    if lx < x[0] or lx > x[-1]:
+    if lx < x[0]:
         return np.nan
+    if lx >= x[-1]:
+        return 10 ** y[-1]
     return 10 ** np.interp(lx, x, y)

@@ -76,11 +76,13 @@ def run_design(job):
     return job, mean_rows(evaluate(c, seeds=TEST_SEEDS, noise=noise, perturbation_k=K))
 
 
+def _one_thread():
+    import torch
+    torch.set_num_threads(1)
+
+
 def run_agent(job):
     f, fam, name = job
-    path = ROOT / "models" / f"{name}.zip"
-    if not path.exists():
-        return job, None
     ctrl = load_policy(ROOT / "models", name)[1]
     return job, mean_rows(evaluate(ctrl, seeds=TEST_SEEDS, noise=noise_at(f), perturbation_k=K))
 
@@ -102,6 +104,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reuse-classical", action="store_true")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--families", default="",
+                    help="with --reuse-classical: fly only these agent families (comma-"
+                         "separated) and keep the other rows of nav_noise_agents.csv")
     args = ap.parse_args()
     exp = ROOT / "experiments"
     if args.reuse_classical:
@@ -120,14 +125,18 @@ def main():
                                   "dv_mps": v["dv_mps"], "mean_dist_km": v["mean_dist_km"]})
         write(exp / "nav_noise_classical.csv", classical)
 
+    only = [f for f in args.families.split(",") if f]
     jobs = [(f, fam, pat.format(s)) for f in NAVS for fam, pat in AGENTS.items()
-            for s in range(5)]
-    with Pool(args.workers) as pool:
+            for s in range(5) if not only or fam in only]
+    missing = [j[2] for j in jobs if not (ROOT / "models" / f"{j[2]}.zip").exists()]
+    if missing:
+        raise SystemExit(f"missing models: {sorted(set(missing))}")
+    with Pool(args.workers, initializer=_one_thread) as pool:
         res = pool.map(run_agent, jobs)
     agents = []
+    if only:
+        agents = [r for r in read(exp / "nav_noise_agents.csv") if r["family"] not in only]
     for (f, fam, name), m in res:
-        if m is None:
-            continue
         for sc, v in m.items():
             agents.append({"nav": f, "family": fam, "model": name, "scenario": sc,
                            "survival": v["survived"], "dv_mps": v["dv_mps"],

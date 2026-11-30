@@ -55,6 +55,7 @@ WORDS = {"four": "dört", "one": "bir", "two": "iki", "three": "üç", "five": "
 
 # Çeviriden sonra kalmasına izin verilen özel adlar ve Türkçe kelimeler.
 PROPER = {"SOHO", "WIND", "ACE", "JWST", "LQR", "LQI", "Bias", "Harmonic", "PPO", "DQN",
+          "EKF", "LQG", "Floquet",
           "DR", "MEM", "RES", "LSTM", "M", "L", "Ay", "km", "m", "s", "d", "halo",
           "Lissajous"}
 TURKISH = set(WORDS.values()) | {
@@ -63,7 +64,7 @@ TURKISH = set(WORDS.values()) | {
     "ucuz", "Ay", "bu", "çalışma", "bütçe", "tutma", "ort", "geniş", "çevresinde", "Tutma",
     "Toparlanma", "ortalama", "std", "Yalnız", "Tüm", "hatalar", "Modellenmemiş", "kuvvet",
     "Başlangıç", "tutulan", "doy", "gün", "yıl", "AB", "önde", "arkada", "kararlı", "Routh",
-    "s"}
+    "s", "ham", "Dünya"}
 
 _ALLOWED = PROPER | TURKISH
 
@@ -524,16 +525,94 @@ def fig_res_checkpoints():
     plt.close(fig)
 
 
+def tab_phase10():
+    """Faz 10: 12 punto için dar -- Δv ve mesafe sütunları çıkarılır (metinde var)."""
+    def tf(cs):
+        task = (cs[0].replace("E--M", "Dünya--Ay"))
+        obs = {"raw": "ham", "EKF": "EKF"}[cs[1]]
+        return [task, obs, cs[4], cs[5], cs[6], cs[7], cs[8], cs[9]]
+    table("phase10", "89a2cc0c0b37", r"""
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{2}{c}{tüm klasikler} & \multicolumn{2}{c}{aynı bilgi}
+ & \multicolumn{2}{c}{taze tohum} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Görev & Gözlem & $\times$ zarf & d.e. & $\times$ zarf & d.e. & $\times$ zarf & d.e. \\
+""", transform=tf)
+
+
+def fig_phase10():
+    """Faz 10: (a) Dünya--Ay L1 cephesi, (b) navigasyon hatası taraması."""
+    import math
+    import numpy as np
+    plt = _style()
+    fig, axes = plt.subplots(1, 2, figsize=(6.3, 3.5))
+    ax = axes[0]
+    cl = [r for r in _load("phase10_classical_point-em-l1.csv") if r["scenario"] == "holding"
+          and float(r["survival"]) == 1.0]
+    cols = {"LQR": "#2471a3", "LQG": "#1e8449", "Floquet": "#af7ac5",
+            "Floquet-EKF": "#7d3c98"}
+    for fam, c in cols.items():
+        pts = [r for r in cl if r["family"] == fam]
+        ax.plot([float(r["mean_dist_km"]) for r in pts], [float(r["dv_mps"]) for r in pts],
+                ".", ms=3, color=c, alpha=0.6, label=fam)
+    ag = [r for r in _load("phase10.csv") if r["task"] == "point-em-l1"
+          and r["scenario"] == "holding"]
+    for fam, mk, col, lab in (("PPO EM-L1", "^", "#d35400", "PPO (ham)"),
+                              ("PPO-EKF EM-L1", "*", "#c0392b", "PPO (EKF)")):
+        a = [r for r in ag if r["family"] == fam]
+        ax.plot([float(r["mean_dist_km"]) for r in a], [float(r["dv_mps"]) for r in a], mk,
+                ms=7, color=col, mec="k", mew=0.3, label=lab, zorder=4)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    _log_axes(ax)
+    ax.set_title("(a) Dünya–Ay $L_1$, tutma", loc="left")
+    ax.set_xlabel("ort. mesafe [km]")
+    ax.set_ylabel(r"$\Delta v$ / yıl [m/s]")
+    ax = axes[1]
+    nn = _load("nav_noise.csv")
+    for fam, col, mk in (("DR-PPO", "#c0392b", "o"), ("DRN-PPO", "#e67e22", "s"),
+                         ("LSTM-PPO", "#1f618d", "D"), ("RES-PPO", "#16a085", "^")):
+        fs, md = [], []
+        for f in (0.1, 0.3, 1.0, 3.0, 10.0):
+            v = [float(r["ratio_all"]) for r in nn if r["family"] == fam
+                 and float(r["nav"]) == f and r["scenario"] == "holding"]
+            v = [x for x in v if math.isfinite(x)]
+            if v:
+                fs.append(f)
+                md.append(float(np.median(v)))
+        ax.plot(fs, md, marker=mk, ms=4, color=col, label=fam)
+    ax.axhline(1.0, color="k", lw=0.6, ls=":")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    _log_axes(ax)
+    ax.set_title("(b) navigasyon hatası", loc="left")
+    ax.set_xlabel("hata / varsayılan")
+    ax.set_ylabel(r"$\Delta v$ / klasik zarf")
+    for a in axes:
+        a.grid(True, which="major", color="#e6e6e6", lw=0.5)
+        a.set_axisbelow(True)
+    h1, l1 = axes[0].get_legend_handles_labels()
+    h2, l2 = axes[1].get_legend_handles_labels()
+    fig.legend(h1 + h2, l1 + l2, loc="lower center", ncol=5, frameon=False,
+               bbox_to_anchor=(0.5, -0.01), handletextpad=0.2, columnspacing=0.7,
+               fontsize=10)
+    fig.tight_layout(rect=(0, 0.17, 1, 1), w_pad=1.0)
+    _save(fig, "faz10.pdf")
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
     n = numbers()
     for step in (tab_main, tab_mismatch, tab_phase8, tab_lstm_check, tab_moon, tab_k3,
-                 tab_missions, tab_ratio, tab_robust, tab_lstm, tab_lagrange, fig_seed_study, fig_frontier_k1, fig_res_checkpoints):
+                 tab_missions, tab_ratio, tab_robust, tab_lagrange, tab_phase10, fig_seed_study, fig_frontier_k1, fig_res_checkpoints,
+                 fig_phase10):
         step()
     meta = {"numbers": n, "source": "paper/generated (scripts/11_paper_assets.py)"}
     (OUT / "README.json").write_text(json.dumps(meta, indent=1) + "\n")
-    print(f"{n} makro, 11 tablo ve 3 şekil yazıldı: {OUT.relative_to(ROOT)}/, "
+    print(f"{n} makro, 11 tablo ve 4 şekil yazıldı: {OUT.relative_to(ROOT)}/, "
           f"{FIG.relative_to(ROOT)}/")
 
 

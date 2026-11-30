@@ -1455,11 +1455,281 @@ def residual_checkpoints():
     plt.close(fig)
 
 
+# ---------------------------------------------------------------- phase 10
+P10_FAMS = {"PPO halo": "HaloRaw", "PPO-EKF halo": "HaloEkf", "PPO EM-L1": "EmOneRaw",
+            "PPO-EKF EM-L1": "EmOneEkf", "PPO EM-L2": "EmTwoRaw", "PPO-EKF EM-L2": "EmTwoEkf"}
+P10_K = {"0.0": "Kzero", "1.0": "Kone"}
+P10_SC = {"holding": "Hold", "acquisition": "Acq"}
+NAV_TAG = {0.1: "Fpointone", 0.3: "Fpointthree", 1.0: "Fone", 3.0: "Fthree", 10.0: "Ften"}
+NAV_FAM = {"DR-PPO": "Dr", "RES-PPO": "Res", "LSTM-PPO": "Lstm", "DRN-PPO": "Drn"}
+
+
+def _p10_envelope(rows, sc, k=None, fams=None):
+    pts = [r for r in rows if r["scenario"] == sc and float(r["survival"]) == 1.0
+           and (k is None or r["k_srp"] == k) and (fams is None or r["family"] in fams)]
+    pts.sort(key=lambda r: (float(r["mean_dist_km"]), float(r["dv_mps"])))
+    env, best = [], float("inf")
+    for r in pts:
+        if float(r["dv_mps"]) < best:
+            env.append(r)
+            best = float(r["dv_mps"])
+    return env
+
+
+def phase10():
+    """Phase 10 (scripts/26-29): halo orbit, navigation error, Earth-Moon L1/L2."""
+    from cr3bp.halo import propagate_stm
+    from cr3bp.lagrange import stability as stab
+    from cr3bp.spatial import EARTH_MOON
+    from cr3bp.tasks import HALO_AZ_KM, make_task
+    halo = make_task("halo-se-l1").reference
+    S = halo.system
+    ext = halo.extent_km()
+    lam, efold = halo.floquet()
+    macro("hlAz", f"{HALO_AZ_KM:,.0f}".replace(",", "{,}"))
+    macro("hlAy", f"{ext['y']:,.0f}".replace(",", "{,}"))
+    macro("hlAx", f"{ext['x']:,.0f}".replace(",", "{,}"))
+    macro("hlPeriod", num(halo.period * S.time_days, 1))
+    macro("hlSteps", str(halo.N))
+    macro("hlLambda", f"{abs(lam[0]):.0f}")
+    macro("hlEfold", num(efold, 1))
+    E = EARTH_MOON
+    for tag, pt in (("One", "L1"), ("Two", "L2")):
+        x = E.point(pt)[0]
+        macro(f"em{tag}Km", f"{abs(x - 1 + E.mu) * E.length_km:,.0f}".replace(",", "{,}"))
+        macro(f"em{tag}Efold", num(E.time_days / stab(E.point(pt), E.mu, spatial=True)
+                                   ["growth_rate"], 2))
+    macro("emMu", num(E.mu, 5))
+    macro("emTimeUnit", num(E.time_days, 2))
+    # EKF covariance linearisation check (tests/test_phase10.py)
+    for tag, name, off in (("Halo", "halo-se-l1", 1000.0), ("Em", "point-em-l1", 100.0)):
+        t = make_task(name)
+        h = t.dt_days / t.system.time_days
+        x0 = t.reference.state(90 * h)
+        _, P0, _ = propagate_stm(x0, t.system.mu, h)
+        _, P1, _ = propagate_stm(x0 + np.r_[off * t.system.KM, 0, 0, 0, 0, 0], t.system.mu, h)
+        macro(f"ekfPhi{tag}", f"${sci(np.abs(P1 - P0).max() / np.abs(P0).max(), 1)}$")
+
+    # classical frontiers
+    cls = {}
+    for t in ("halo-se-l1", "point-em-l1", "point-em-l2"):
+        cls[t] = load(f"phase10_classical_{t}.csv")
+    ndes = lambda t: len({(r["family"], r["params"]) for r in cls[t]})  # noqa: E731
+    macro("hlDesigns", str(ndes("halo-se-l1")))
+    assert ndes("point-em-l1") == ndes("point-em-l2")
+    macro("emDesigns", str(ndes("point-em-l1")))
+    env0 = _p10_envelope(cls["halo-se-l1"], "holding", "0.0")
+    macro("hlZeroEnvDvMin", sig(float(env0[-1]["dv_mps"]), 2))
+    macro("hlZeroEnvDvMax", sig(float(env0[0]["dv_mps"]), 2))
+    macro("hlZeroEnvDistMin", num(float(env0[0]["mean_dist_km"]), 1))
+    macro("hlZeroEnvDistMax", num(float(env0[-1]["mean_dist_km"]), 1))
+    env1 = _p10_envelope(cls["halo-se-l1"], "holding", "1.0")
+    bias = [r for r in env1 if r["family"] == "Bias-LQG"]
+    macro("hlOneBiasDv", num(float(bias[0]["dv_mps"]), 2))
+    macro("hlOneBiasDist", num(float(bias[0]["mean_dist_km"]), 1))
+    raw0 = _p10_envelope(cls["halo-se-l1"], "holding", "0.0", ("LQR",))
+    lqg0 = _p10_envelope(cls["halo-se-l1"], "holding", "0.0", ("LQG",))
+    # raw LQR vs LQG at about 0.6 km: the value of the filter on the halo
+    macro("hlRawLqrDv", sig(min(float(r["dv_mps"]) for r in raw0
+                                if float(r["mean_dist_km"]) <= 0.6), 2))
+    macro("hlLqgDv", sig(min(float(r["dv_mps"]) for r in lqg0
+                             if float(r["mean_dist_km"]) <= 0.6), 2))
+    for tag, t in (("One", "point-em-l1"), ("Two", "point-em-l2")):
+        lqg = _p10_envelope(cls[t], "holding", "0.0", ("LQG",))
+        raw = _p10_envelope(cls[t], "holding", "0.0", ("LQR",))
+        macro(f"em{tag}LqgFloor", num(min(float(r["dv_mps"]) for r in lqg), 2))
+        macro(f"em{tag}RawLqrDv", num(min(float(r["dv_mps"]) for r in raw), 1))
+
+    # agents, test seeds (both scenarios) and fresh seeds (holding)
+    rows = load("phase10.csv")
+    fresh = load("phase10_fresh.csv")
+    lines = []
+    for fam, ftag in P10_FAMS.items():
+        for k in ("0.0", "1.0"):
+            for sc, stag in P10_SC.items():
+                sel = [r for r in rows if r["family"] == fam and r["k_srp"] == k
+                       and r["scenario"] == sc]
+                if not sel:
+                    continue
+                f = lambda c: [float(r[c]) for r in sel]  # noqa: E731
+                pre = f"px{ftag}{P10_K[k]}{stag}"
+                nd = int(len(sel) - sum(f("dominated")))
+                snd = int(len(sel) - sum(f("same_info_dominated")))
+                macro(pre + "EnvMin", num(min(f("envelope_ratio")), 2))
+                macro(pre + "EnvMax", num(max(f("envelope_ratio")), 2))
+                macro(pre + "Nondom", str(nd))
+                macro(pre + "SameMin", num(min(f("same_info_ratio")), 2))
+                macro(pre + "SameMax", num(max(f("same_info_ratio")), 2))
+                macro(pre + "SameNondom", str(snd))
+                macro(pre + "DvMin", num(min(f("dv_mps")), 2))
+                macro(pre + "DvMax", num(max(f("dv_mps")), 2))
+                macro(pre + "DistMin", num(min(f("mean_dist_km")), 2))
+                macro(pre + "DistMax", num(max(f("mean_dist_km")), 2))
+                if sc != "holding":
+                    continue
+                fr = [r for r in fresh if r["family"] == fam and r["k_srp"] == k]
+                g = lambda c: [float(r[c]) for r in fr]  # noqa: E731
+                fnd = int(len(fr) - sum(g("dominated")))
+                fpre = f"pf{ftag}{P10_K[k]}"
+                macro(fpre + "EnvMin", num(min(g("envelope_ratio")), 2))
+                macro(fpre + "EnvMax", num(max(g("envelope_ratio")), 2))
+                macro(fpre + "Nondom", str(fnd))
+                where = (rf"halo, $k_{{\mathrm{{SRP}}}}={int(float(k))}$" if "Halo" in ftag
+                         else r"E--M $L_1$" if "One" in ftag else r"E--M $L_2$")
+                obs = "EKF" if "Ekf" in ftag else "raw"
+                rng_ = lambda v, nd_=2: f"{min(v):.{nd_}f}--{max(v):.{nd_}f}"  # noqa: E731
+                lines.append(
+                    rf"{where} & {obs} & {rng_(f('dv_mps'))} & {rng_(f('mean_dist_km'))} & "
+                    rf"{rng_(f('envelope_ratio'))} & {nd}/{len(sel)} & "
+                    rf"{rng_(f('same_info_ratio'))} & {snd}/{len(sel)} & "
+                    rf"{rng_(g('envelope_ratio'))} & {fnd}/{len(fr)} \\")
+    write_table("tab_phase10.tex", r"""
+\begin{tabular}{llcccccccc}
+\toprule
+& & & & \multicolumn{2}{c}{all classical} & \multicolumn{2}{c}{same information}
+& \multicolumn{2}{c}{fresh seeds} \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Task & Obs. & $\dv$ [m/s] & dist. [km] & $\times$ env. & not dom. & $\times$ env. & not dom.
+& $\times$ env. & not dom. \\
+\midrule
+""" + "\n".join(lines) + r"""
+\bottomrule
+\end{tabular}""")
+    # halo agents: where the selected checkpoints come from
+    steps = []
+    for fam in ("halo", "haloekf"):
+        for sd in range(5):
+            tr = load(f"ppo_{fam}_s{sd}_training.csv")
+            steps.append(int(max(tr, key=lambda r: float(r["score"]))["step"]))
+    macro("hlBestStepMin", f"{min(steps) // 1000}k")
+    macro("hlBestStepMax", f"{max(steps) // 1000}k")
+    macro("hlBestStepEarly", str(sum(s <= 500_000 for s in steps)))
+    macro("hlBestStepOf", str(len(steps)))
+    # rare expensive episodes of the Earth-Moon agents on fresh seeds (scripts/30)
+    tails = load("phase10_tails.csv")
+    for tag, fam in (("Ekf", "ekf"), ("Raw", "")):
+        sel = [r for r in tails if (("ekf" in r["model"]) == bool(fam))]
+        bad = [r for r in sel if int(r["n_above_10x_median"]) > 0]
+        macro(f"emTail{tag}Agents", str(len(bad)))
+        macro(f"emTail{tag}Of", str(len(sel)))
+        macro(f"emTail{tag}Episodes", str(sum(int(r["n_above_10x_median"]) for r in sel)))
+        w = max(sel, key=lambda r: float(r["max_dv_mps"]))
+        macro(f"emTail{tag}Worst", f"{float(w['max_dv_mps']):.0f}")
+        macro(f"emTail{tag}WorstDist", num(float(w["worst_episode_max_dist_km"]), 1))
+        macro(f"emTail{tag}MedianMax", num(max(float(r["median_dv_mps"]) for r in sel), 2))
+        good = [float(r["max_over_median"]) for r in sel if int(r["n_above_10x_median"]) == 0]
+        macro(f"emTail{tag}OtherRatio", num(max(good), 1))
+    macro("emTailSeeds", tails[0]["n"])
+    import gzip
+    import io
+    worst = 0.0
+    for t in ("point-em-l1", "point-em-l2"):
+        per = defaultdict(list)
+        with io.TextIOWrapper(gzip.open(EXP / f"phase10_classical_{t}_perseed.csv.gz")) as fh:
+            for r in csv.DictReader(fh):
+                if r["scenario"] == "holding" and r["survived"] == "1":
+                    per[(r["family"], r["params"])].append(float(r["dv_mps"]))
+        worst = max([worst] + [max(v) / float(np.median(v)) for v in per.values()])
+    macro("emClassicalTailMax", num(worst, 2))
+    # eccentricity on the halo
+    ecc = load("phase10_eccentricity.csv")
+    alive = [r for r in ecc if float(r["survival"]) == 1.0]
+    macro("eccDvMin", num(min(float(r["dv_mps"]) for r in alive), 0))
+    macro("eccDvMax", num(max(float(r["dv_mps"]) for r in alive), 0))
+    macro("eccDistMin", f"{min(float(r['mean_dist_km']) for r in alive):.0f}")
+    macro("eccLost", str(sum(float(r["survival"]) < 1.0 for r in ecc)))
+    macro("eccOf", str(len(ecc)))
+
+    # navigation error sweep (planar, k = 1)
+    nn = load("nav_noise.csv")
+    for f, ftag in NAV_TAG.items():
+        for fam, ctag in NAV_FAM.items():
+            sel = [r for r in nn if float(r["nav"]) == f and r["family"] == fam
+                   and r["scenario"] == "holding"]
+            if not sel:
+                continue
+            g = lambda c: [float(r[c]) for r in sel]  # noqa: E731
+            pre = f"nn{ctag}{ftag}"
+            macro(pre + "Min", num(np.nanmin(g("ratio_all")), 3))
+            macro(pre + "Max", num(np.nanmax(g("ratio_all")), 3))
+            macro(pre + "Nondom", str(int(len(sel) - sum(g("dominated_all")))))
+            lq = [v for v in g("ratio_lqr") if math.isfinite(v)]
+            if lq:
+                macro(pre + "LqrMin", num(min(lq), 2))
+                macro(pre + "LqrMax", num(max(lq), 2))
+
+
+def phase10_figure():
+    plt = _style()
+    fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.45))
+    rows = load("phase10.csv")
+    colors = {"LQR": "#2471a3", "LQG": "#1e8449", "Bias-LQG": "#5d6d7e", "Floquet": "#af7ac5",
+              "Floquet-EKF": "#7d3c98"}
+    for ax, (task, k, title) in zip(axes[:2], (("halo-se-l1", "1.0",
+                                                 r"(a) halo, $k_{\mathrm{SRP}}=1$"),
+                                                ("point-em-l1", "0.0",
+                                                 r"(b) Earth--Moon $L_1$"))):
+        cl = load(f"phase10_classical_{task}.csv")
+        for fam, c in colors.items():
+            pts = [r for r in cl if r["family"] == fam and r["k_srp"] == k
+                   and r["scenario"] == "holding" and float(r["survival"]) == 1.0]
+            if pts:
+                ax.scatter([float(r["mean_dist_km"]) for r in pts],
+                           [float(r["dv_mps"]) for r in pts], s=6, color=c, alpha=0.55,
+                           lw=0, label=fam)
+        env = _p10_envelope(cl, "holding", k)
+        ax.plot([float(r["mean_dist_km"]) for r in env], [float(r["dv_mps"]) for r in env],
+                color="k", lw=0.8, label="classical envelope")
+        for fam, mk, col in ((("PPO halo" if task.startswith("halo") else "PPO EM-L1"), "^",
+                              "#d35400"),
+                             (("PPO-EKF halo" if task.startswith("halo") else "PPO-EKF EM-L1"),
+                              "*", "#c0392b")):
+            a = [r for r in rows if r["family"] == fam and r["k_srp"] == k
+                 and r["scenario"] == "holding"]
+            ax.scatter([float(r["mean_dist_km"]) for r in a], [float(r["dv_mps"]) for r in a],
+                       marker=mk, s=28, color=col, edgecolor="k", lw=0.3, zorder=5,
+                       label=fam.replace(" halo", "").replace(" EM-L1", ""))
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("mean distance from reference [km]")
+        ax.set_title(title)
+        _plain_log(ax)
+    axes[0].set_ylabel(r"$\Delta v$ per year [m/s]")
+    axes[0].legend(frameon=False, fontsize=5.5, loc="upper right", ncol=1)
+    ax = axes[2]
+    nn = load("nav_noise.csv")
+    for fam, col, mk in (("DR-PPO", "#c0392b", "o"), ("DRN-PPO", "#e67e22", "s"),
+                         ("LSTM-PPO", "#16a085", "D"), ("RES-PPO", "#2c3e50", "^")):
+        fs, lo, hi, md = [], [], [], []
+        for f in NAV_TAG:
+            v = [float(r["ratio_all"]) for r in nn if r["family"] == fam
+                 and float(r["nav"]) == f and r["scenario"] == "holding"]
+            v = [x for x in v if math.isfinite(x)]
+            if v:
+                fs.append(f)
+                lo.append(min(v))
+                hi.append(max(v))
+                md.append(float(np.median(v)))
+        ax.fill_between(fs, lo, hi, color=col, alpha=0.18, lw=0)
+        ax.plot(fs, md, marker=mk, ms=3, color=col, label=fam)
+    ax.axhline(1.0, color="k", lw=0.6, ls=":")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("navigation error / default")
+    ax.set_ylabel(r"$\Delta v$ / classical envelope")
+    ax.set_title(r"(c) navigation error, $L_1$ point, $k=1$")
+    ax.legend(frameon=False, fontsize=6)
+    _plain_log(ax)
+    fig.tight_layout(w_pad=0.8)
+    fig.savefig(ROOT / "figures" / "paper_phase10.pdf")
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for step in (dynamics, lqr_phase3, comparison, ratios, robustness, thrust_logs,
                  hyperparameters, mismatch, phase8, lstm, lstm_check, thrust_limit, moon, k3, missions, figures, mismatch_figure, phase8_figure,
-                 residual_checkpoints):
+                 residual_checkpoints, phase10, phase10_figure):
         step()
         print(f"{step.__name__} done", flush=True)
     text = "% Generated by scripts/11_paper_assets.py -- do not edit by hand.\n"

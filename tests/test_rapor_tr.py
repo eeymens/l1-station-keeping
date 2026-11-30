@@ -39,7 +39,8 @@ def test_generated_turkish_files_are_in_sync(tmp_path):
     m.OUT = tmp_path
     m.numbers()
     for f in (m.tab_main, m.tab_mismatch, m.tab_phase8, m.tab_lstm_check, m.tab_moon,
-              m.tab_k3, m.tab_missions, m.tab_ratio, m.tab_robust, m.tab_lstm, m.tab_lagrange):
+              m.tab_k3, m.tab_missions, m.tab_ratio, m.tab_robust, m.tab_lagrange,
+                  m.tab_phase10):
         f()
     made = sorted(p.name for p in tmp_path.glob("*.tex"))
     assert made == sorted(p.name for p in (RAPOR / "generated").glob("*.tex"))
