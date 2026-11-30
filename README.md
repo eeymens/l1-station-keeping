@@ -323,6 +323,8 @@ make paper          # paper/main.pdf (needs LaTeX)
 
 Package versions verified to reproduce the committed results: [`requirements-lock.txt`](requirements-lock.txt).
 
+**Phase 10 models were trained with these versions** (CI run 46368232684, read from each zip's `system_info.txt`): Python 3.12.16, torch 2.15.0+cpu, stable-baselines3 2.9.2, gymnasium 1.4.0, numpy 2.5.5, cloudpickle 3.1.3. The lock file (Python 3.13, torch 2.14.1) reproduces their evaluation exactly, but retraining them needs torch 2.15.0; `.github/workflows/train-phase10.yml` now pins torch 2.15.0 (CPU wheel) and the other packages to the lock file.
+
 ```python
 import numpy as np
 from cr3bp import MU_SUN_EARTH, lagrange_points, stability, rhs, dop853
