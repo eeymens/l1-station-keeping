@@ -1,0 +1,34 @@
+{
+  "algo": "ppo",
+  "env": {
+    "task": "point-em-l2",
+    "w_pos": 0.3,
+    "w_fuel": 10.0,
+    "obs_source": "raw",
+    "episode_days": 90.0,
+    "max_offset_km": 100.0
+  },
+  "train": {
+    "task": "point-em-l2",
+    "steps": 3000000,
+    "seed": 3,
+    "n_envs": 8,
+    "n_steps": 512,
+    "eval_every": 100000,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "log_std_init": -1.0,
+    "w_pos": 0.3,
+    "w_fuel": 10.0,
+    "episode_days": null,
+    "max_offset_km": null,
+    "obs": "raw",
+    "dr_srp_max": 0.0,
+    "dr_nav": "",
+    "eval_srp": "0",
+    "eval_nav": "1",
+    "eval_days": 365,
+    "max_minutes": 330.0,
+    "name": "ppo_em2_s3"
+  }
+}
