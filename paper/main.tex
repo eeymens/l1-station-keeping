@@ -72,14 +72,23 @@ closes the gap once its Kalman filter is tuned too: on fresh seeds it
 dominates \kThreeFreshDomWord\ of five training seeds, and the remaining one is
 \kThreeBestEnv$\times$ its frontier (95\,\% CI
 \kThreeBestLo--\kThreeBestHi), i.e.\ on it. The same holds in three
-extensions: on a SOHO-like halo orbit, across a hundredfold range of
-navigation error, and at the Earth--Moon $L_1$ and $L_2$ points, PPO beats the
-classical controllers that see the same raw data (Earth--Moon:
-\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax$\times$ their fuel at
-$L_1$) except the halo's Floquet controller, which exploits the orbit's
-structure, and never those with a Kalman filter; given the filter's estimate it comes
-within \pxEmOneEkfKzeroHoldEnvMin--\pxEmOneEkfKzeroHoldEnvMax$\times$ of
-them. We read RL's advantage as saved modelling effort rather than better
+extensions---a SOHO-like halo orbit, a hundredfold range of navigation error
+and the Earth--Moon $L_1$ and $L_2$ points---with a narrower RL advantage. PPO
+beats only classical controllers without a filter, at the Earth--Moon points
+(\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax$\times$ their fuel
+while holding at $L_1$) and, while holding, on the halo with SRP, and only up
+to the default navigation error (at ten times it a raw LQR dominates
+\nnDrFtenLqrDom/5 agents); on the halo without SRP even a raw LQR dominates
+every raw agent (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax$\times$
+its fuel). Kalman-filtered controllers dominate the raw agents everywhere;
+given the filter's estimate PPO comes within
+\pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax$\times$ of them at the Earth--Moon
+points (\pfEmEkfEnvMin--\pfEmEkfEnvMax$\times$ on fresh seeds) and
+\pxHaloEkfKoneHoldEnvMin--\pxHaloEkfKoneHoldEnvMax$\times$ on the halo with
+SRP, but \pxHaloEkfKzeroHoldEnvMin--\pxHaloEkfKzeroHoldEnvMax$\times$ without
+it; given a force estimate as well, \pxHaloBekfKoneHoldNondom\ of 5 halo agents
+with SRP are undominated, more accurate than any classical design at up to
+\pxHaloBekfKoneNanExtraPct\,\% more fuel than the most accurate one. We read RL's advantage as saved modelling effort rather than better
 control. Code and data are open source.
 \end{abstract}
 
@@ -1085,7 +1094,7 @@ problem, whose $L_1$ and $L_2$ points a lunar programme would use?
 The simulator of Section~\ref{sec:problem} was generalised to three dimensions
 and to any mass ratio and set of units, with the same error model, thrust
 model and fuel accounting; restricted to the plane it reproduces the planar
-simulator to $10^{-16}$ (tested). The spacecraft now follows a
+simulator to $10^{-16}$ relative (tested). The spacecraft now follows a
 \emph{reference}: a Lagrange point or a periodic orbit. The halo orbit is the
 northern Sun--Earth $L_1$ halo with $\max|z| = \hlAz$~km, found from
 Richardson's third-order approximation \cite{richardson1980} and made periodic
@@ -1106,7 +1115,11 @@ periodic linearisation $\delta x_{k+1} = \Phi_k \delta x_k + \Gamma_k u_k$
 (gains from the backward Riccati recursion iterated to convergence) on the raw
 navigation data. \emph{Floquet}: the classical approach to halo station keeping
 \cite{simo1987}, which removes only the unstable Floquet mode, with a gain and a
-dead band, leaving the neutral modes free. \emph{LQG}: an extended Kalman
+dead band, leaving the neutral modes free (outside the band it scales the
+unstable coordinate by the gain $\gamma$ in one interval; $\gamma = 0$ is the
+classical reset, while with $\gamma > 0$ the coordinate stays near the band's
+edge and the controller thrusts almost every interval, so its cost grows with
+the band). \emph{LQG}: an extended Kalman
 filter (nonlinear prediction of the estimated state; covariance propagated with
 the reference's $\Phi_k$, which differs from a relinearised one by at most
 \ekfPhiHalo\ at 1000~km from the halo and \ekfPhiEm\ at 100~km from Earth--Moon
@@ -1116,23 +1129,34 @@ counterpart of Bias-LQR. \emph{Floquet-EKF}: the Floquet controller on the
 filter's estimate. The agents use the same PPO settings as DR-PPO, a 3-D cubic
 action map and 14 features (the deviation from the reference and the orbit
 phase); they see either the raw navigation data or the default-tuned EKF
-estimate, five training seeds each. On the halo the SRP scale is randomised in
+estimate, five training seeds each. That EKF has no constant-force state, so
+under SRP its estimate is biased; on the halo a third family (BEKF) sees the
+Bias-LQG filter's estimate and, as three more features, its estimate of the
+constant force. On the halo the SRP scale is randomised in
 $[0, 2]$ during training. The agents are compared with the envelope of all
-classical designs and with the classical families that see the \emph{same
-information} (raw: LQR, Floquet; filtered: LQG, Bias-LQG, Floquet-EKF).
+classical designs and with the classical families of their own kind: raw
+agents with the \emph{unfiltered} families (LQR, Floquet), filtered agents with
+the \emph{filtered} ones (LQG, Bias-LQG, Floquet-EKF). LQG receives the same
+measurements as a raw agent; it differs by its filter, not by its
+information.
 Table~\ref{tab:phase10} and Fig.~\ref{fig:phase10} collect the results.
 
 \begin{table*}[t]
 \centering
 \caption{Phase 10, holding scenario: the five agents of each family on the
-test seeds against the envelope of all classical designs and of the families
-that see the same information, and on fresh seeds 200--299 against the
-near-envelope classical designs flown again. Ranges over training seeds;
-``not dom.'': agents that no classical design beats in both fuel and
-accuracy.}
+test seeds against the envelope of all classical designs and of the
+unfiltered (raw agents: LQR, Floquet) or filtered (EKF agents: LQG, Bias-LQG,
+Floquet-EKF) families, and on fresh seeds 200--299 against the classical
+designs within 25\,\% of either envelope on the test seeds, flown again. Ranges
+over training seeds; ``(3)'': only three agents have a ratio, the others are
+more accurate than every design of that envelope (--: all five are); $^\dagger$: the range
+includes agents less accurate than every design, whose ratio is to the
+cheapest design (it only says ``dominated'' or not). $^*$: the last
+checkpoint (3M steps) instead of the selected one; $k$: SRP scale. In brackets: agents that
+no classical design beats in both fuel and accuracy (of 5).}
 \label{tab:phase10}
 \footnotesize
-\setlength{\tabcolsep}{2pt}
+\setlength{\tabcolsep}{1pt}
 \input{generated/tab_phase10}
 \end{table*}
 
@@ -1161,16 +1185,53 @@ it: \pxHaloRawKzeroHoldDvMin--\pxHaloRawKzeroHoldDvMax~m/s at
 EKF agents \pxHaloEkfKzeroHoldEnvMin--\pxHaloEkfKzeroHoldEnvMax$\times$), all
 dominated. With SRP every controller has to pay for the constant push, and the
 ratios shrink to \pxHaloRawKoneHoldEnvMin--\pxHaloRawKoneHoldEnvMax\ (raw) and
-\pxHaloEkfKoneHoldEnvMin--\pxHaloEkfKoneHoldEnvMax\ (EKF); all agents are
+\pxHaloEkfKoneHoldEnvMin--\pxHaloEkfKoneHoldEnvMax\ (EKF). Cancelling SRP for
+a year costs $a_{\mathrm{SRP}} \times 1$~yr $\approx \srpCancelDv$~m/s, a floor
+common to all controllers that pulls these ratios towards~1. All agents are
 still dominated by Bias-LQG, which holds \hlOneBiasDist~km at
-\hlOneBiasDv~m/s per year---of the same order as SOHO's ``just over \msLowerBoundDv~m/s''
-in 1996--2000 \cite{dunham2001}. Against the raw-data classical families,
-which have no force estimator, the raw agents spend only
-\pxHaloRawKoneHoldSameMin--\pxHaloRawKoneHoldSameMax\ times as much: the
-phase-7 result in three dimensions. The model selection picked early
+\hlOneBiasDv~m/s per year, essentially that floor (SOHO's orbit, unlike this
+CR3BP reference, absorbs SRP into its shape; Section~\ref{sec:missions}).
+Against the unfiltered families, which have no force estimator,
+\pxHaloRawKoneHoldSameN\ of the 5 raw agents spend only
+\pxHaloRawKoneHoldSameMin--\pxHaloRawKoneHoldSameMax\ times as much and the
+other \pxHaloRawKoneHoldSameNan\ are more accurate than every unfiltered
+design: the phase-7 result in three dimensions, while holding. In recovery the
+unfiltered families dominate them
+(\pxHaloRawKoneAcqSameMin--\pxHaloRawKoneAcqSameMax$\times$,
+\pxHaloRawKoneAcqSameNondom/5 undominated).
+The EKF agents' filter, however, has no force state: under SRP its estimate
+is biased, which explains their large mean distances
+(\pxHaloEkfKoneHoldDistMin--\pxHaloEkfKoneHoldDistMax~km). Given the Bias-LQG
+filter's estimate and its force estimate instead, the BEKF agents come much
+closer: \pxHaloBekfKzeroHoldEnvMin--\pxHaloBekfKzeroHoldEnvMax$\times$ the
+envelope without SRP (all dominated) and, with SRP,
+\pxHaloBekfKoneHoldEnvMin--\pxHaloBekfKoneHoldEnvMax$\times$ for
+\pxHaloBekfKoneHoldEnvN\ agents, while the other
+\pxHaloBekfKoneHoldNondom\ hold \pxHaloBekfKoneNanDistMax~km or closer, more
+accurately than any classical design (the most accurate holds
+\hlOneMostAccDist~km for \hlOneMostAccDv~m/s), for
+\pxHaloBekfKoneNanDvMin--\pxHaloBekfKoneNanDvMax~m/s; they are undominated,
+also on fresh seeds (\pfHaloBekfKoneNondom/5). The model selection picked early
 checkpoints: \hlBestStepEarly\ of the \hlBestStepOf\ halo agents were selected
-at or before 500k steps (range \hlBestStepMin--\hlBestStepMax), so, as for
-the residual agents, these are not converged policies.
+at or before 500k steps (range \hlBestStepMin--\hlBestStepMax). As for the
+residual agents (Section~\ref{sec:phase8}), the reason is the selection score,
+which weighs distance less than the training reward does: as training goes on
+the agents become more accurate and more expensive, and the early checkpoint
+is another point of the same front, not an unfinished policy. The last
+(3M-step) checkpoints, flown as well (rows marked $^*$ in
+Table~\ref{tab:phase10}), confirm this: they are more accurate and more
+expensive than the selected ones, and no closer to the envelope---raw agents
+\pqHaloRawKzeroTestHoldEnvMin--\pqHaloRawKzeroTestHoldEnvMax$\times$ without
+SRP, EKF agents \pqHaloEkfKoneTestHoldEnvMin--\pqHaloEkfKoneTestHoldEnvMax$\times$
+with it---so the comparison does not hinge on the early selection. The
+exception is the BEKF family with SRP: all
+\pqHaloBekfKoneTestHoldNondom\ of its last checkpoints hold
+\pqHaloBekfKoneTestHoldDistMax~km or closer, more accurately than any
+classical design, for
+\pqHaloBekfKoneTestHoldDvMin--\pqHaloBekfKoneTestHoldDvMax~m/s, and are
+undominated on the test and fresh seeds
+(\pqHaloBekfKoneFreshHoldNondom/5). \pqLostModels\ of the
+\hlBestStepOf\ last checkpoints loses the spacecraft in recovery.
 
 We did not run the halo with Earth's eccentricity. Following the CR3BP halo
 rigidly in the eccentric problem costs \eccDvMin--\eccDvMax~m/s per year for
@@ -1195,10 +1256,12 @@ error randomised over 0.1--10$\times$ (DRN-PPO) helps only a little
 top of a Kalman filter, stays at \nnResFtenMin--\nnResFtenMax\ even at
 10$\times$. Against the raw-data LQR alone, DR-PPO is cheaper at the same
 accuracy up to 1$\times$ (\nnDrFoneLqrMin--\nnDrFoneLqrMax\ at 1$\times$),
-about equal at 3$\times$ (\nnDrFthreeLqrMin--\nnDrFthreeLqrMax) and more
-expensive at 10$\times$ (\nnDrFtenLqrMin--\nnDrFtenLqrMax): the network
-filters moderate noise better than a raw LQR does, but a Kalman filter does it
-better still.
+about equal at 3$\times$ (\nnDrFthreeLqrMin--\nnDrFthreeLqrMax,
+\nnDrFthreeLqrDom/5 dominated) and more expensive at 10$\times$
+(\nnDrFtenLqrMin--\nnDrFtenLqrMax, \nnDrFtenLqrDom/5 dominated); in recovery
+the raw LQR dominates at least \nnDrAcqLqrDomMin/5 agents at every error
+level. The network filters moderate noise better than a raw LQR does, but a
+Kalman filter does it better still.
 
 \subsection{Earth--Moon \texorpdfstring{$L_1$}{L1} and \texorpdfstring{$L_2$}{L2}}
 \label{sec:earthmoon}
@@ -1210,10 +1273,16 @@ the accuracy does not lower that floor. The raw agents spend
 \pxEmOneRawKzeroHoldDvMin--\pxEmOneRawKzeroHoldDvMax~m/s at $L_1$, about
 \pxEmOneRawKzeroHoldEnvMin--\pxEmOneRawKzeroHoldEnvMax\ times the envelope, but
 only \pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax\ times the
-raw-data classical envelope, and \pxEmOneRawKzeroHoldSameNondom\ of 5 are
+unfiltered classical envelope, and \pxEmOneRawKzeroHoldSameNondom\ of 5 are
 undominated by it (at $L_2$:
 \pxEmTwoRawKzeroHoldSameMin--\pxEmTwoRawKzeroHoldSameMax,
-\pxEmTwoRawKzeroHoldSameNondom/5). Given the EKF estimate, the agents come
+\pxEmTwoRawKzeroHoldSameNondom/5). This holds on the fresh seeds against the
+unfiltered designs within 25\,\% of their envelope, flown again
+(\pgEmOneRawKzeroSameMin--\pgEmOneRawKzeroSameMax\ and
+\pgEmTwoRawKzeroSameMin--\pgEmTwoRawKzeroSameMax,
+\pgEmOneRawKzeroSameNondom/5 and \pgEmTwoRawKzeroSameNondom/5 undominated), and
+in recovery
+(\pxEmOneRawKzeroAcqSameMin--\pxEmOneRawKzeroAcqSameMax\ at $L_1$). Given the EKF estimate, the agents come
 within \pxEmOneEkfKzeroHoldEnvMin--\pxEmOneEkfKzeroHoldEnvMax\ of the full
 envelope at $L_1$ (\pxEmOneEkfKzeroHoldNondom/5 undominated) and
 \pxEmTwoEkfKzeroHoldEnvMin--\pxEmTwoEkfKzeroHoldEnvMax\ at $L_2$
@@ -1226,20 +1295,33 @@ fresh episodes (\emTailEkfAgents\ of \emTailEkfOf\ EKF agents) the agent falls
 into a thrust limit cycle and spends up to \emTailEkfWorst~m/s in a year,
 more than ten times its median, while staying within \emTailEkfWorstDist~km;
 for the other agents the costliest episode is at most \emTailEkfOtherRatio\
-times the median. No classical design shows such a tail: on the test
-seeds none spends more than \emClassicalTailMax\ times its median in any
-episode. Changing
-only the mass ratio and the units, the method and the conclusion carry over to
-the Earth--Moon system.
+times the median. No classical design shows such a tail on the same fresh
+seeds: none of the \pTailDesigns\ near-envelope designs (both tasks) spends more
+than \pTailClassicalMax\ times its median in any episode. Nor does any of
+the \pTailHaloOf\ halo agent/SRP cases on the same seeds (none above ten times
+its median; at most \pTailHaloRawEkfMax\ for the raw and EKF agents, and
+\pTailHaloMax\ for one BEKF agent without SRP whose median is only
+\pTailHaloWorstMedian~m/s). This tail analysis was added after the fresh-seed
+results had been seen; it changes no comparison.
+Changing only the mass ratio and the units, the method carries over to the
+Earth--Moon system, but this is a first step: the Earth--Moon model is a pure
+CR3BP, without the Sun, the Moon's eccentricity or SRP, so unlike phases 7--9
+it has no unmodelled force, only noise.
 
 \paragraph{Summary of phase 10.} The pattern of the planar study holds in all
-three extensions. Given the same raw information, the learned controller beats
-the generic classical one (Earth--Moon, halo with SRP); once the classical side
-gets a Kalman filter, a force estimator or the Floquet structure---on the halo
-without SRP the raw agents spend
-\pxHaloRawKzeroHoldSameMin--\pxHaloRawKzeroHoldSameMax\ times the fuel of even
-the raw-data classical envelope---it is at least as good, and an agent given the filter's estimate comes close to it but no
-further.
+three extensions, with a narrow RL advantage. The learned controller beats
+only the unfiltered classical controllers, and only while holding at the
+Earth--Moon points (there also in recovery) and on the halo with SRP, and up
+to the default navigation error (at 3$\times$ a raw LQR dominates
+\nnDrFthreeLqrDom/5 agents, at 10$\times$ \nnDrFtenLqrDom/5). On the halo
+without SRP even the raw LQR alone dominates every raw agent
+(\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax$\times$ its fuel,
+\pxHaloRawKzeroHoldLqrNondom/5 undominated). Once the classical side gets a
+Kalman filter or a force estimator it is at least as good everywhere, and an
+agent given the filter's estimate comes close to it but no further; on the
+halo with SRP, given the force estimate as well, \pxHaloBekfKoneHoldNondom\ of
+5 agents are more accurate than every classical design at about the same
+fuel, and so undominated.
 
 % ===========================================================================
 \section{Discussion}
@@ -1311,13 +1393,20 @@ unknown or hard to model, and shrinks when it is known.
 \label{sec:limits}
 The main study is planar and holds the point itself; the halo orbit of
 Section~\ref{sec:halo} is a CR3BP orbit flown with SRP but without the
-eccentricity, and its agents are early checkpoints. The absolute $\dv$
+eccentricity, and its agents are early checkpoints. The Earth--Moon model is a
+pure CR3BP: the Sun, the Moon's eccentricity and SRP, which a lunar mission
+would have to handle, are not modelled. The absolute $\dv$
 values can be compared with real missions only in order of magnitude
 (Section~\ref{sec:missions}).
 Thrust is a small continuous push updated daily, rather than impulsive
 manoeuvres weeks apart. The agents' thrust is capped, the classical designs'
 is not; this is immaterial while holding but favours the classical side in
-recovery (Section~\ref{sec:lqi}). The unmodelled physics
+recovery (Section~\ref{sec:lqi}). In phase 10 the envelope designs the
+agents are compared with stay well below the agents' limit while holding (at
+most \thrHaloHoldMax~m/s$^2$ on the halo, \thrEmHoldMax~m/s$^2$ at
+Earth--Moon), but exceed it in recovery: up to \thrHaloAcqMax~m/s$^2$ on the
+halo (in up to \thrHaloAcqPct\,\% of the intervals) and \thrEmAcqMax~m/s$^2$
+at Earth--Moon (\thrEmAcqPct\,\%). The unmodelled physics
 is limited to the eccentricity, SRP and a circular, coplanar Moon; the
 planets, the Moon's inclination and eccentricity, and a full ephemeris model
 are not included, and the SRP area-to-mass ratio is an assumption. The RL reward and the LQR cost are different
@@ -1354,11 +1443,13 @@ PPO trained with the Moon beats, while holding (not in recovery), every
 classical design that does not model it, but a classical design that models the Moon and has its
 filter tuned dominates \kThreeFreshDomWord\ of five training seeds and matches
 the remaining one.
-The same pattern appears on a halo orbit, across navigation errors from 0.1
-to 10 times the default, and at the Earth--Moon $L_1$ and $L_2$ points: with
-the same raw data the learned controller beats a generic classical one, with a
-Kalman filter, a force estimator or the Floquet structure the classical one
-wins. Natural next steps
+On a halo orbit, across navigation errors from 0.1 to 10 times the default,
+and at the Earth--Moon $L_1$ and $L_2$ points the pattern is the same but
+narrower: the learned controller beats only classical controllers without a
+filter, while holding at the Earth--Moon points and on the halo with SRP, and
+only up to the default navigation error; on the halo without SRP even a raw
+LQR beats it, and with a Kalman filter or a force estimator the classical
+controller wins everywhere. Natural next steps
 are a halo reference designed in a full ephemeris model (where the eccentricity
 matters), converged halo agents, recurrent policies trained with the Moon, and
 residual RL where the linearisation itself fails.
