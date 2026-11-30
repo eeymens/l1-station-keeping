@@ -100,6 +100,8 @@ def main():
                    help="phase 9: comma-separated Moon scales for model selection")
     p.add_argument("--residual-base", choices=("bias", "harmonic"), default="bias",
                    help="phase 9: classical base of the residual agent")
+    p.add_argument("--dr-nav", default="",
+                   help="phase 10: lo,hi navigation error factor, log-uniform per episode")
     p.add_argument("--lstm", type=int, default=0,
                    help="phase 9: recurrent PPO with an LSTM of this many units")
     p.add_argument("--name", default="ppo_l1", help="output name for model, CSV and figure")
@@ -118,6 +120,8 @@ def main():
             env_kwargs["residual"]["base"] = "harmonic"
     if args.dr_moon_max > 0:
         env_kwargs["dr_moon_max"] = args.dr_moon_max
+    if args.dr_nav:
+        env_kwargs["dr_nav"] = [float(v) for v in args.dr_nav.split(",")]
     env = make_vec_env(L1StationKeepingEnv, n_envs=args.n_envs, seed=args.seed,
                        env_kwargs=env_kwargs)
     (ROOT / "models").mkdir(exist_ok=True)

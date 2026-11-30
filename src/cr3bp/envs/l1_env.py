@@ -46,6 +46,9 @@ Phase 8 options (both default to the phase 4-7 behaviour)
                     to the agent is then its total, constant + oscillating).
     dr_moon_max     phase 9, with dr_k_max > 0: the Moon is added every episode
                     with a scale ~ U(0, dr_moon_max) and a random phase.
+    dr_nav          phase 10, (lo, hi): the navigation errors (position and
+                    velocity) are scaled every episode by a factor drawn
+                    log-uniformly from [lo, hi].
 
 The observation is assembled by an `ObsBuilder`, which `PolicyController`
 shares, so an agent is flown exactly as it was trained.
@@ -147,9 +150,11 @@ class L1StationKeepingEnv(gym.Env):
                  max_vel_mps=0.05, noise=None, w_pos=0.1, w_fuel=10.0, fail_penalty=100.0,
                  u_max_mps2=THRUST_LEVELS_MPS2[-1], action_power=1.0, dt_days=1.0, seed=None,
                  perturbation_k=0.0, dr_k_max=0.0, history_len=1, residual=None,
-                 dr_moon_max=0.0):
+                 dr_moon_max=0.0, dr_nav=None):
         super().__init__()
         self.dr_moon_max = float(dr_moon_max)
+        self.dr_nav = None if dr_nav is None else tuple(dr_nav)
+        self._noise0 = NoiseModel() if noise is None else noise
         self.history_len = int(history_len)
         self.residual = residual
         self.sim = StationKeepingSim(dt_days=dt_days, noise=noise, seed=seed)
@@ -228,6 +233,12 @@ class L1StationKeepingEnv(gym.Env):
         elif self.perturbation_k > 0.0:
             self.sim.perturbation = Perturbation.from_k(
                 self.perturbation_k, f0=rng.uniform(0.0, 2 * math.pi))
+        if self.dr_nav is not None:                     # phase 10, drawn after all other draws
+            lo, hi = np.log(self.dr_nav[0]), np.log(self.dr_nav[1])
+            f = float(np.exp(rng.uniform(lo, hi)))
+            n0 = self._noise0
+            self.sim.noise = NoiseModel(n0.pos_km * f, n0.vel_mps * f, n0.thrust_mag_frac,
+                                        n0.thrust_angle_deg, n0.disturbance_mps2)
         self._obs_raw = self.sim.reset(offset, vel)
         self._steps = 0
         self.builder.reset()
