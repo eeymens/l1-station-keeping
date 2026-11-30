@@ -85,12 +85,16 @@ def score3(summary):
     return s / len(summary)
 
 
-def envelope_at(dist, dvs, d):
+def envelope_at(dist, dvs, d, flag=False):
     """Pareto envelope of classical (dist, dv) points, log-log interpolated at d,
     as in scripts/14 and 24. Beyond the least accurate classical design it is
     the cheapest design at all (every design is then at least as accurate as d:
     the staircase rule of scripts/12); NaN when d is more accurate than every
-    classical design."""
+    classical design.
+
+    With ``flag=True`` returns ``(value, staircase)``: ``staircase`` is True when
+    d lies beyond the least accurate classical design. A ratio to such a value
+    below 1 means only "not dominated", not "as accurate and cheaper"."""
     order = np.lexsort((dvs, dist))
     x, y, best = [], [], np.inf
     for i in order:
@@ -101,7 +105,9 @@ def envelope_at(dist, dvs, d):
     lx = np.log10(d)
     x, y = np.log10(x), np.log10(y)
     if lx < x[0]:
-        return np.nan
-    if lx >= x[-1]:
-        return 10 ** y[-1]
-    return 10 ** np.interp(lx, x, y)
+        v = np.nan
+    elif lx >= x[-1]:
+        v = 10 ** y[-1]
+    else:
+        v = 10 ** np.interp(lx, x, y)
+    return (v, bool(lx > x[-1])) if flag else v
