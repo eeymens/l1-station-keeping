@@ -173,3 +173,54 @@ def test_ekf_covariance_linearisation_is_adequate():
         _, P0, _ = propagate_stm(x0, S.mu, h)
         _, P1, _ = propagate_stm(x0 + np.r_[off * S.KM, 0, 0, 0, 0, 0], S.mu, h)
         assert np.abs(P1 - P0).max() / np.abs(P0).max() < tol
+
+
+def test_spatial_env_ekf_bias_uses_the_bias_lqg_filter():
+    """obs_source="ekf_bias" (audit O1): the agent's filter is the Bias-LQG
+    filter of scripts/27 (bias_walk 1e-11, told the episode's navigation
+    accuracy), and the three extra features are its bias estimate / 1e-7 m/s^2;
+    "raw" and "ekf" keep 14 features and the filter without bias states."""
+    pytest.importorskip("gymnasium")
+    from cr3bp.control.periodic import (ExtendedKalmanFilter, Filtered, PeriodicLQR,
+                                        halo_model)
+    from cr3bp.envs.spatial_env import SpatialStationKeepingEnv, spatial_features
+    from cr3bp.evaluation3 import srp_perturbation
+    from cr3bp.tasks import make_task
+    for obs in ("raw", "ekf"):
+        env = SpatialStationKeepingEnv(task="halo-se-l1", obs_source=obs, episode_days=5)
+        assert env.observation_space.shape == (14,)
+        assert (env.builder.ekf is None) == (obs == "raw")
+        assert obs == "raw" or env.builder.ekf.nb == 0
+    env = SpatialStationKeepingEnv(task="halo-se-l1", obs_source="ekf_bias", episode_days=5,
+                                   dr_srp_max=2.0, dr_nav=(0.1, 10.0))
+    o, _ = env.reset(seed=4)
+    assert o.shape == (17,) == env.observation_space.shape and np.all(np.isfinite(o))
+    with pytest.raises(ValueError):
+        SpatialStationKeepingEnv(task="halo-se-l1", obs_source="ekf2")
+
+    t = make_task("halo-se-l1")
+    S = t.system
+    m = halo_model(t.reference)
+    noise = NoiseModel3D().nav_scaled(3.0)
+    # a Bias-LQG exactly as scripts/27 builds it flies; the agent's filter sees the same data
+    ref_ekf = ExtendedKalmanFilter(m, S, t.reference, noise, bias_walk_mps2=1e-11,
+                                   substep=t.substep)
+    ctrl = Filtered(PeriodicLQR(m, S, rho=0.1, r_ref_km=1000), ref_ekf, cancel_bias=True)
+    env.builder.reset(noise)
+    agent_ekf = env.builder.ekf
+    assert agent_ekf.nb == 3 and agent_ekf.qb == ref_ekf.qb and agent_ekf.qa == ref_ekf.qa
+    assert np.array_equal(agent_ekf.R, ref_ekf.R)
+    sim = SpatialSim(S, t.reference, t.dt_days, t.substep, noise, seed=100,
+                     perturbation=srp_perturbation(1.0))
+    y = sim.reset((0.0, 0.0, 0.0), np.zeros(3), 0.0)
+    for _ in range(150):
+        u = ctrl(y, sim.phase)
+        f = env.builder.observe(y, sim.phase)
+        agent_ekf.u_prev = ref_ekf.u_prev           # the agent's own thrust in the env
+        assert np.array_equal(f[:14], spatial_features((ref_ekf.D @ ref_ekf.x)[:6],
+                                                       2 * np.pi * sim.phase / t.reference.period,
+                                                       S, True))
+        assert np.allclose(f[14:], ref_ekf.bias / S.MPS2 / 1e-7, rtol=1e-6, atol=0)
+        y, _ = sim.step(u)
+    # SRP at k = 1 is ~6e-8 m/s^2: the bias features converge to ~0.6
+    assert 0.3 < np.linalg.norm(f[14:]) < 0.9
