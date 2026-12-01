@@ -1,0 +1,95 @@
+name: train-phase10
+
+# Phase 10: train every RL agent of phase 10, one job per agent, in parallel.
+#   ppo_halo_s*     PPO on the Sun-Earth L1 halo (raw navigation data), SRP ~ U(0, 2)
+#   ppo_haloekf_s*  same, the agent sees the EKF estimate
+#   ppo_em1_s*      PPO holding the Earth-Moon L1 point (raw)
+#   ppo_em1ekf_s*   same, EKF estimate
+#   ppo_em2_s*      Earth-Moon L2 (raw)
+#   ppo_em2ekf_s*   Earth-Moon L2, EKF estimate
+#   ppo_drn_s*      planar DR-PPO (phase 7) with the navigation error drawn
+#                   log-uniformly in [0.1, 10] x the default every episode
+#   ppo_halobekf_s* halo, the agent sees the Bias-LQG filter's estimate and
+#                   its constant-force estimate (audit O1; dispatch only)
+# Every agent also writes models/<name>_final.* (the last checkpoint).
+# Runs on a push to the branch train/phase10 (or by hand). Then dispatch
+# collect-artifacts with this run's id and merge artifacts/<id>.
+#
+# Versions: the 35 phase 10 models of run 46368232684 were trained with
+# Python 3.12.16, torch 2.15.0+cpu, stable-baselines3 2.9.2, gymnasium 1.4.0,
+# numpy 2.5.5, cloudpickle 3.1.3 (their system_info.txt). torch is pinned to
+# 2.15.0 (CPU wheel) and everything else to requirements-lock.txt.
+
+on:
+  push:
+    branches: [train/phase10]
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "training steps per agent"
+        default: "3000000"
+      families:
+        description: 'JSON list of families to train, e.g. ["halo","haloekf","halobekf"]'
+        default: '["halo","haloekf","em1","em1ekf","em2","em2ekf","drn"]'
+      final_only:
+        description: 'JSON list of families whose artifact keeps only models/<name>_final.*'
+        default: '[]'
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(inputs.families || '["halo","haloekf","em1","em1ekf","em2","em2ekf","drn"]') }}
+        seed: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (torch 2.15.0 CPU, the rest from requirements-lock.txt)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          grep -v '^torch==' requirements-lock.txt > /tmp/requirements-ci.txt
+          python -m pip install -r /tmp/requirements-ci.txt
+          python -m pip install -e . --no-deps
+          python -c "import torch, numpy, stable_baselines3 as sb3; print(torch.__version__, numpy.__version__, sb3.__version__)"
+      - name: Train ppo_${{ matrix.family }}_s${{ matrix.seed }}
+        env:
+          STEPS: ${{ inputs.steps || '3000000' }}
+          FAM: ${{ matrix.family }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          NAME=ppo_${FAM}_s${SEED}
+          COMMON="--steps $STEPS --seed $SEED --max-minutes 330 --name $NAME"
+          case "$FAM" in
+            halo)    python scripts/26_train_spatial_ppo.py --task halo-se-l1 --dr-srp-max 2 --eval-srp 0,1 $COMMON ;;
+            haloekf) python scripts/26_train_spatial_ppo.py --task halo-se-l1 --dr-srp-max 2 --eval-srp 0,1 --obs ekf $COMMON ;;
+            halobekf) python scripts/26_train_spatial_ppo.py --task halo-se-l1 --dr-srp-max 2 --eval-srp 0,1 --obs ekf_bias $COMMON ;;
+            em1)     python scripts/26_train_spatial_ppo.py --task point-em-l1 $COMMON ;;
+            em1ekf)  python scripts/26_train_spatial_ppo.py --task point-em-l1 --obs ekf $COMMON ;;
+            em2)     python scripts/26_train_spatial_ppo.py --task point-em-l2 $COMMON ;;
+            em2ekf)  python scripts/26_train_spatial_ppo.py --task point-em-l2 --obs ekf $COMMON ;;
+            drn)     python scripts/08_train_ppo.py --dr-k-max 4 --eval-ks 0,1,2,4 --dr-nav 0.1,10 $COMMON ;;
+          esac
+      - name: Keep only the last checkpoint
+        if: always() && contains(fromJSON(inputs.final_only || '[]'), matrix.family)
+        env:
+          NAME: ppo_${{ matrix.family }}_s${{ matrix.seed }}
+        run: |
+          rm -f models/$NAME.zip models/$NAME.json experiments/${NAME}_training.csv \
+                figures/${NAME}_learning_curve.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ppo_${{ matrix.family }}_s${{ matrix.seed }}
+          path: |
+            models/ppo_${{ matrix.family }}_s${{ matrix.seed }}.*
+            models/ppo_${{ matrix.family }}_s${{ matrix.seed }}_final.*
+            experiments/ppo_${{ matrix.family }}_s${{ matrix.seed }}_training.csv
+            figures/ppo_${{ matrix.family }}_s${{ matrix.seed }}_learning_curve.png
+          if-no-files-found: warn

@@ -1,0 +1,924 @@
+% TÜBİTAK 2204-A proje raporu (Türkçe). İngilizce makale paper/main.tex'tir.
+% Derleme (depo kökünden):  make rapor   ->  paper/rapor_tr/rapor_tr.pdf
+% Biçim: Proje Yazım Şablonu -- Times New Roman 12 punto, tek satır aralığı,
+% her kenarda 2,5 cm, iki yana yaslı; en fazla 20 sayfa. Ayrıntı: README.md.
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[turkish,shorthands=:!]{babel}
+\usepackage{unicode-math}
+% Times New Roman; yoksa ölçüleri birebir aynı olan Liberation Serif
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\setmathfont{TeX Gyre Termes Math}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{graphicx}
+\usepackage[font=normalsize,labelfont=bf,labelsep=period]{caption}
+\usepackage{csquotes}
+\DeclareQuoteAlias{english}{turkish}
+\usepackage[style=apa,backend=biber]{biblatex}
+\DeclareLanguageMapping{turkish}{turkish-apa}
+\addbibresource{kaynaklar.bib}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\input{generated/numbers_tr}
+
+\newcommand{\dv}{\Delta v}
+\newcommand{\todo}[1]{\fcolorbox{red}{red!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\color{red}\textbf{TODO:} #1}}}
+\newcommand{\Lone}{$L_1$}
+\newcommand{\todoin}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Güneş--Dünya L\textsubscript{1} Noktasında Yakıt Verimli Konum Korumada Pekiştirmeli Öğrenme ile Klasik Kontrolün Karşılaştırılması\par}
+\end{center}
+
+\textbf{Proje Ana Alanı:} Fizik\par
+\textbf{Proje Tematik Alanı:} Havacılık ve Uzay Bilimleri
+
+% ===========================================================================
+\section*{Özet}
+
+Güneş--Dünya \Lone\ noktası kararsız bir denge noktasıdır: burada bırakılan bir
+uzay aracı düzenli itki uygulanmazsa yaklaşık \efoldDays\ günde $e$ katı
+uzaklaşır. Bu projede derin pekiştirmeli öğrenme ile eğitilen bir
+kontrolcünün, klasik doğrusal--karesel düzenleyiciden (LQR) daha az yakıtla
+aynı doğrulukta konum koruma yapıp yapamayacağı araştırılmıştır. Bunun için
+sıfırdan bir kısıtlı üç cisim simülatörü yazılmış; tüm kontrolcüler aynı
+doğrusal olmayan dinamik, seyrüsefer ve itki hataları altında, aynı rastgele
+tohumlarla uçurulmuş ve her biri aynı doğruluğa ayarlanmış klasik tasarımlarla
+karşılaştırılmıştır. Ayrık eylemli DQN, LQR'nin \dqnRatioMin--\dqnRatioMax\
+katı yakıt harcamıştır (tek eğitim tohumu). Sürekli eylem ve kübik itki
+eşlemesiyle PPO bu farkı aynı doğrulukta \cubRatioMin--\cubRatioMax\ kata
+indirmiş, ancak LQR eğrisine ulaşamamıştır. Modelde olmayan güneş ışınım
+basıncı eklendiğinde alan rastgeleleştirmeli PPO en iyi klasik tasarımın
+\mmDrHoldMin--\mmDrHoldMax\ katına yaklaşmış, fakat bozucu kestirimli klasik
+tasarımlar onu \mmRlRuns\ test durumunun \mmRlDominated\ tanesinde domine etmiştir. Klasik kestirimci üzerine öğrenilen artık
+düzeltme klasik Pareto cephesine ulaşmış, ama onu anlamlı ölçüde ilerletmemiştir.
+Tekrarlayan ağlı (LSTM) politika cephenin \%\lcSaveMinPct--\lcSaveMaxPct\
+üstünde kalmış, klasik Kalman filtresi de ayarlanınca \lcCases\ durumun \the\numexpr\lcCases-\lcNondom\relax\ tanesinde domine edilmiştir. Ay'ın periyodik çekimi altında Ay ile eğitilen PPO, tutma senaryosunda
+Ay'ı modellemeyen klasik tasarımlardan daha az yakıt harcamış; Ay'ı modelleyen
+ve filtresi ayarlanan klasik kontrolcü ise bu farkı kapatmıştır. Üç boyutlu
+halo yörüngesinde (SRP ile, tutmada) ve Dünya--Ay'da (her iki senaryoda) PPO
+yalnızca filtresiz klasiklerden, varsayılan navigasyon hatasına kadar, ucuz
+olmuş; Kalman filtreli ya da kuvvet kestirimli klasiklerden neredeyse her yerde
+pahalı kalmıştır. Sonuçlar, bu
+problemde pekiştirmeli öğrenmenin kazancının daha iyi kontrolden değil,
+modelleme emeğinden tasarruftan geldiğini göstermektedir.
+
+\textbf{Anahtar kelimeler:} üç cisim problemi, Lagrange noktası, konum koruma,
+pekiştirmeli öğrenme, optimal kontrol
+
+% ===========================================================================
+\section{Amaç}
+
+Güneş ile Dünya arasındaki \Lone\ noktası, Güneş'i kesintisiz gözleyen
+uydular için en elverişli yerdir; ancak bu nokta kararsızdır ve orada kalmak
+sürekli yakıt harcamayı gerektirir. Son yıllarda derin pekiştirmeli öğrenmenin
+(PÖ) çok cisimli dinamikte güdüm ve konum korumada umut verici sonuçlar
+verdiği bildirilmektedir. Bu sonuçların çoğu ise PÖ'yü güçlü ve adil ayarlanmış
+bir klasik kontrolcüyle aynı fizik, aynı hatalar ve aynı doğruluk düzeyinde
+karşılaştırmaz. Bu projenin amacı, en temel konum koruma probleminde (\Lone\
+noktasının kendisini tutmak) şu soruyu ölçülebilir biçimde yanıtlamaktır:
+\emph{Öğrenen bir kontrolcü, aynı izleme doğruluğunda LQR'den daha az yakıt
+harcayabilir mi; harcayamıyorsa neden?}
+
+Bu amaç doğrultusunda somut hedefler şunlardır: (1) klasik kontrolcülerin ve PÖ
+ajanlarının birebir aynı fiziği, hataları ve yakıt hesabını gördüğü bir
+simülatör ve sabit bir test protokolü kurmak; (2) her öğrenen kontrolcüyü,
+aynı ortalama uzaklığa ayarlanmış klasik tasarımlarla karşılaştırmak; (3) fark
+varsa nedenini (algoritma mı, eylem gösterimi mi, bilgi eksikliği mi) ayrı
+deneylerle ayırmak; (4) kontrolcülerin modelinde olmayan fizik (Dünya
+yörüngesinin dışmerkezliği, güneş ışınım basıncı ve Ay) altında hangi yaklaşımın
+üstün olduğunu belirlemek; (5) her sonucu birden çok eğitim tohumunda ve
+hiçbir karara katılmamış taze tohumlarda doğrulamak, olumsuz sonuçları da aynı
+açıklıkla raporlamak.
+
+% ===========================================================================
+\section{Giriş}
+
+Güneş--Dünya sisteminin eşdoğrusal Lagrange noktaları $L_1$ ve $L_2$, uzay
+gözlemevleri için çekici konumlardır. Bu noktalar dairesel kısıtlı üç cisim
+probleminin (CR3BP) denge noktalarıdır, ancak kararsızdırlar
+\parencite{szebehely1967,koon2011}. Bu nedenle görevler, kararsız hareketi
+sönümleyen küçük ve düzenli itkilerle \emph{konum koruma}
+(station-keeping) yapar \parencite{farquhar1970,howell1993}. Uçmuş \Lone\
+görevlerinin yıllık konum koruma maliyeti yılda birkaç m/s mertebesindedir ve
+bir libration noktası yörüngesini düzeltmenin maliyeti son manevradan bu yana
+geçen sürenin üstel bir fonksiyonudur
+\parencite{dunham2001,roberts2011}. Ülkemizin haberleşme uydusu ve Ay hedefli
+uzay programlarıyla büyüyen uzay çalışmaları da yakıt verimli ve otonom
+kontrolü ülkemiz için güncel bir araştırma konusu yapmaktadır.
+
+Klasik konum koruma, referans çevresinde doğrusallaştırılmış modele dayanan
+doğrusal kontrol yöntemleri kullanır. Doğrusal dinamik ve karesel maliyet için
+durum tam biliniyorsa LQR en iyi (optimal) kontrolcüdür
+\parencite{bryson1975}. Pekiştirmeli öğrenme ise bir ajanın ortamla etkileşerek
+ödülünü en büyükleyen politikayı deneme yoluyla öğrendiği bir yaklaşımdır
+\parencite{sutton2018}. Derin PÖ; düşük itkili çok cisimli ortamlarda güdüm
+\parencite{lafarge2021,lafarge2023}, Floquet modlarıyla birleştirilmiş konum
+koruma \parencite{molnar2020} ve neredeyse doğrusal halo yörüngelerinde konum
+koruma \parencite{suda2023} için uygulanmış ve umut verici sonuçlar
+bildirilmiştir. Öte yandan PÖ sonuçlarının eğitim tohumuna duyarlı olduğu ve
+tek koşudan çıkarılan sonuçların yanıltıcı olabileceği bilinmektedir
+\parencite{henderson2018,agarwal2021}.
+
+Bu projeyi önceki çalışmalardan ayıran yönler şunlardır: (i) LQR ve PÖ
+ajanları birebir aynı fiziği, hatayı ve yakıt hesabını görür; her rastgele
+çekiliş tüm kontrolcüler için aynıdır. (ii) Karşılaştırma tek bir klasik
+tasarıma karşı değil, yakıt--doğruluk düzleminde aynı doğruluğa ayarlanmış
+klasik tasarımlara (Pareto cephesine) karşı yapılır. (iii) PÖ'nün kazanabileceği
+düşünülen durumlar (modelde olmayan kuvvetler) ayrıca sınanır ve klasik taraf da
+aynı özenle ayarlanır. (iv) Tüm cephe iddiaları, hiçbir karara katılmamış taze
+tohumlarda yeniden kontrol edilir; iddiayı zayıflatan sonuçlar raporda tutulur.
+
+% ===========================================================================
+\section{Yöntem}
+
+\subsection{Model}
+
+Boyutsuz birimler kullanılmıştır: Güneş--Dünya uzaklığı 1, toplam kütle 1,
+Dünya'nın yörünge dönemi $2\pi$; bir zaman birimi \tuDays\ gündür. Kütle oranı
+$\mu = m_D/(m_G + m_D)$ yalnızca Dünya kütlesiyle hesaplanmıştır: $\mu = \muSE$. Dünya ile birlikte
+dönen eksen takımında, $\mathbf{u} = (u_x, u_y)$ kontrol ivmesiyle düzlemsel
+hareket denklemleri
+\begin{equation}
+\ddot{x} - 2\dot{y} = \frac{\partial \Omega}{\partial x} + u_x, \qquad
+\ddot{y} + 2\dot{x} = \frac{\partial \Omega}{\partial y} + u_y, \qquad
+\Omega = \frac{x^2 + y^2}{2} + \frac{1-\mu}{r_1} + \frac{\mu}{r_2}
+\label{eq:cr3bp}
+\end{equation}
+şeklindedir; $r_1$ ve $r_2$ Güneş'e ve Dünya'ya uzaklıklardır. Kontrolsüz
+durumda Jacobi sabiti korunur; bu, integratörlerin doğrulanmasında
+kullanılmıştır. On yıllık bir benzetimde uyarlamalı DOP853 integratörü
+\parencite{hairer1993} Jacobi sabitindeki bağıl hatayı $\jacobiDrift$ altında
+tutmuş, benzetimde kullanılan sabit adımlı RK4 integratörünün yakınsama mertebesi
+\rkOrder\ olarak ölçülmüştür (kuram: 4). \Lone\ noktası Dünya'dan
+\lOneDistKm~km uzaktadır. Denklem~\eqref{eq:cr3bp} \Lone\ çevresinde
+doğrusallaştırıldığında özdeğerler bir eyer çifti $\pm\lambda$ ve bir merkez
+çifti $\pm i\omega$ verir; $\lambda = \lambdaU$ (boyutsuz) olup küçük bir hata
+yaklaşık \efoldDays\ günde $e$ katına çıkar. Kontrolsüz bir araç \Lone'den
+\escapeOffsetM~m uzakta bırakıldığında bir yıl içinde bir milyon kilometreden
+fazla uzaklaşır (Lagrange noktaları: Ek, Tablo~\ref{tab:lagrange}); \Lone'de duran bir araç bile modelde olmayan kuvvetlerle
+\coastHoldDaysMin--\coastHoldDaysMax\ gün içinde kaybedilir.
+
+\textbf{Modelde olmayan fizik.} Tüm kontrolcüler Denklem~\eqref{eq:cr3bp} için
+tasarlanmış ya da eğitilmiştir. Gerçek dinamiğin bu modelden ayrıldığı durumu
+sınamak için simülatöre (kontrolcülere değil) üç etki eklenmiştir.
+\emph{Dışmerkezlik:} Dünya yörüngesinin dışmerkezliği $e = \eEarth$ olarak alınmıştır;
+\textcite{szebehely1967}'nin titreşen (pulsating) koordinatları ve gerçek
+anomali bağımsız değişken olarak kullanılmıştır. \emph{Güneş ışınım basıncı
+(SRP):} Güneş ışığı aracı Güneş'ten uzağa $a_0 = P\,C_r\,(A/m) =
+\srpAccel$~m/s$^2$ ivmeyle iter; burada $P = \srpP$~N/m$^2$ \parencite{montenbruck2000}, $C_r = \srpCr$ ve varsayılan $A/m = \srpAm$~m$^2$/kg alınmıştır. Bu, itki sınırının yalnızca \%\srpPctLimit\ kadarıdır ama hep aynı
+yöne etki eder; onu tümüyle iptal etmek yılda \srpDvYear~m/s'ye mal olur ve
+dengeyi \srpShiftKm~km Güneş'e doğru kaydırır. Tek bir şiddet katsayısı $k$ her
+iki etkiyi ölçekler: $e = k\cdot\eEarth$, $a = k\cdot a_0$; $k = 0$ CR3BP'nin
+kendisi, $k = 1$ gerçekçi değerlerdir. \emph{Ay:} İkinci cisim Dünya
+($(1-q)\mu$) ve Ay ($q\mu$, $q = \qMoon$) olarak ikiye ayrılmış, aralarında
+\earthMoonKm~km olacak biçimde bir sinodik ayda (\synodicDays~gün) bir tur
+döndürülmüştür. Toplam kütle değişmediğinden Lagrange noktaları kaymaz;
+eklenen, iki cisimle tek cisim arasındaki gel-git farkıdır. \Lone'de bunun sabit
+bir bileşeni ($\moonDc$~m/s$^2$, Güneş'ten dışarı, SRP'nin \moonDcSrp\ katı) ve
+çoğunlukla yarım sinodik dönemli bir salınımı vardır; büyüklüğünün ortalaması
+$\moonMagMean$, tepe değeri $\moonPeak$~m/s$^2$ düzeyindedir. Dünya+Ay kütlesiyle
+$\mu = \muSEM$ alınsaydı \Lone\ \lOneShiftEmbKm~km kayar, $\lambda$ bağıl olarak
+$\lambdaEmbRel$ değişirdi; karşılaştırmalar için bu ihmal edilebilir olduğundan
+yalnız Dünya kütlesi kullanılmıştır. Dışmerkezlik ve Ay modelleri, eylemsiz
+eksen takımında ayrı cisimlerle yapılan kaba kuvvet integrasyonuyla 30 günde
+1~m'den daha iyi uyuşmaktadır.
+
+\subsection{Konum koruma problemi}
+
+Araç, Denklem~\eqref{eq:cr3bp} ile verilen tam doğrusal olmayan dinamiği izler. Günde bir kez
+kontrolcü, \Lone'e göre konum ve hızının gürültülü bir kestirimini okur ve gün
+boyu sabit tutulan bir itki ivmesi verir. Yakıt, gerçekten uygulanan toplam hız
+değişimi $\dv = \sum_k \lVert \mathbf{u}_k \rVert\,\Delta t$ ile ölçülür. Bir
+bölüm bir yıl sürer; araç \Lone'den 10.000~km'den fazla uzaklaşırsa
+\emph{kaybedilmiş} sayılır. Her kontrolcü aynı hatalarla karşılaşır
+(1$\sigma$, eksen ve gün başına bağımsız): konumda 1~km, hızda 1~mm/s seyrüsefer
+hatası; \%2 itki büyüklüğü ve 1\textdegree\ yönelim hatası; güneş basıncındaki
+değişimler, Ay ve gezegenler yerine geçen $10^{-9}$~m/s$^2$'lik modellenmemiş
+ivme. Bu değerler belirli bir aracınki değil, derin uzay görevi için
+varsayımlardır. İki senaryo kullanılmıştır: \emph{tutma} (araç \Lone'de durarak
+başlar) ve \emph{toparlanma} (araç Güneş--Dünya doğrultusunda 1000~km uzakta
+başlar).
+
+\textbf{Test protokolü.} Eğitim bölümleri 0--11 ortam tohumlarından üretilmiş,
+eğitim sırasındaki model seçimi yalnızca 0--4 tohumlarında yapılmıştır.
+Tablolar, hiçbir ajanın eğitilmediği ve seçilmediği 100--119 test tohumlarını
+kullanır. Ancak çalışma dokuz fazda ilerlemiş ve bir fazın test sonuçları
+sonrakinin tasarımını yönlendirmiştir (ör. klasik konum ölçeği $r_\text{ref}$
+aralığı DR-PPO test sonuçları görüldükten sonra genişletilmiştir). Bu nedenle test
+tohumları temiz bir ayrılmış küme değil, bir geliştirme kümesi olarak
+görülmelidir. Bu yüzden her cephe iddiası hiçbir karara katılmamış 100 taze
+tohumda (200--299) yeniden denetlenmiş; ek klasik tasarım aramaları ise taze
+tohumlardan önce ayrı eleme tohumlarında (300--319) yapılmıştır. Tohum her
+rastgele çekilişi belirlediğinden tüm kontrolcüler birebir aynı hataları görür.
+
+\textbf{Adil karşılaştırma.} Bir kontrolcü, kendisinden hem daha ucuz hem de en
+az onun kadar yakın tutan bir klasik tasarım varsa \emph{domine edilmiş} sayılır.
+\emph{Zarf oranı}, bir ajanın $\dv$'sinin, aynı ortalama uzaklıkta klasik
+tasarımların alt zarfından (log--log aradeğerlemeyle) okunan $\dv$'ye oranıdır;
+1'in altı, ajanın klasik cephenin altında kaldığını gösterir. Taze tohumlarda bu
+oran için tohumlar üzerinden eşleştirilmiş bootstrap güven aralıkları (GA)
+hesaplanmıştır.
+
+\textbf{Basitleştirmeler.} Gerçek \Lone\ görevleri noktanın çevresinde halo ya da
+Lissajous yörüngeleri izler, hareket üç boyutludur ve manevralar haftalar arayla
+verilen anlık itkilerdir. Burada problem düzlemsel tutulmuş, noktanın kendisi
+korunmuş ve kontrolcüler arası karşılaştırma temiz olsun diye günlük küçük
+itki kullanılmıştır.
+
+\subsection{Klasik kontrolcüler}
+
+\textbf{LQR.} İtki gün boyu sabit olduğundan doğrusal model sıfırıncı dereceden
+tutmayla tam olarak ayrıklaştırılır: $\mathbf{x}_{k+1} = A_d \mathbf{x}_k + B_d
+\mathbf{u}_k$. LQR kazancı $K$, $\sum_k \mathbf{x}_k^\top Q \mathbf{x}_k +
+\mathbf{u}_k^\top R \mathbf{u}_k$'yi en küçükler ve ayrık cebirsel Riccati
+denkleminden bulunur \parencite{bryson1975}. Ağırlıklar Bryson kuralıyla
+seçilmiştir: $Q = \operatorname{diag}(r_\text{ref}^{-2}, r_\text{ref}^{-2},
+v_\text{ref}^{-2}, v_\text{ref}^{-2})$, $R = (\rho/u_\text{ref}^2) I$;
+$r_\text{ref} = 1000$~km, $v_\text{ref} = 1$~m/s, $u_\text{ref} =
+10^{-6}$~m/s$^2$. Tek yakıt ağırlığı $\rho$ değiştirilerek yakıt--doğruluk eğrisi
+taranır. Kontrol $\mathbf{u}_k = -K\hat{\mathbf{x}}_k$ gürültülü kestirime filtresiz
+uygulanır. Gürültülü ölçümde optimal doğrusal kontrolcü LQG (LQR + Kalman
+filtresi) olacağından bu LQR güçlü ama optimal olmayan bir referanstır; LQG
+uçurulmamıştır. Nominal problemde referans tasarım $\rho = 3$, model uyumsuzluğu
+deneylerinde tek tasarımlı satırlar $\rho = 1$'dir (uyumsuzluk sonuçları zaten
+$\rho$ ve $r_\text{ref}$ üzerindeki tam taramalara dayanır).
+
+\textbf{Bozucu kuvvete karşı klasik çözümler.} SRP gibi sabit bir kuvvet altında
+saf durum geri beslemesi kalıcı bir sapmayla oturur. Bunun ders kitabı çözümleri
+eklenmiştir. \emph{LQI}, durumu konum hatasının integraliyle genişletir.
+\emph{Bias-LQR}, durumu ve sabit bir bozucu kuvveti birlikte kestiren
+kararlı durum Kalman filtresi \parencite{kalman1960} çalıştırır ve doğrusal
+modelin bu kuvvete karşı tutabileceği en ucuz kararlı durumun çevresinde düzenleme
+yapar \parencite{pannocchia2003}. Ay için, frekansı bilinen bozucuya karşı iç
+model ilkesi \parencite{francis1976} kullanılmıştır: \emph{Harmonic-LQR},
+bozucu modeline sinodik frekansın 1, 2 ve 3 katında birer osilatör ekleyen
+Bias-LQR'dir. Filtrenin Riccati denklemi boyutsuz birimlerde kötü ölçeklidir;
+köşegen bir değişken dönüşümüyle çözülmüş (bağıl artık $\ricBalRes$) ve bu
+rapordaki her klasik tasarım bu çözümle uçurulmuştur (ölçeksiz çözümün artığı
+Bias-LQR için $\ricLegBias$, Harmonic-LQR için $\ricLegHarm$ düzeyindedir; artık PÖ
+ajanlarının tabanı eğitildikleri ölçeksiz çözümü korur). Güçlü uyumsuzlukta
+$r_\text{ref} \in \{1000, 100, 10\}$~km de taranmış, toplam \mmDesigns\ klasik
+tasarım elde edilmiştir.
+
+\textbf{İtki sınırı asimetrisi.} Klasik tasarımların itki sınırı yoktur;
+ajanların eylemi ise $10^{-6}$~m/s$^2$ ile sınırlıdır. Bu asimetrinin etkisini
+ölçmek için bu rapordaki \tlComparisons\ karşılaştırmanın zarfındaki her klasik
+tasarım bir kez sınırsız, bir kez ajanların sınırıyla yeniden uçurulmuştur.
+Tutmada asimetri önemsizdir: \tlHoldN\ zarf tasarımından \tlHoldOver\ tanesi sınırı aşar (hepsi Ay altında ve günlerin en çok \%\tlHoldDaysMax\ kadarında) ve sınırlamak
+$\dv$'yi en çok \%\tlHoldDvMax, ortalama uzaklığı en çok \%\tlHoldDistMax\
+değiştirir. Toparlanmada ise önemlidir: \tlAcqN\ tasarımdan \tlAcqOver\ tanesi ilk
+günlerde sınırı \tlAcqPeakX\ kata kadar aşar; sınırlanınca en çok \%\tlAcqDvMin\ daha az yakıt harcar ama daha uzakta kalır (ortalama uzaklıkta medyan
+$+$\%\tlAcqDistMed). Sınırlı tasarımlara karşı da \tlRecCases\ PÖ toparlanma
+durumunun \tlRecDomCapped\ tanesi domine edilmektedir (\tlRecLost\ istisna artık
+ajanlardır). Toparlanma karşılaştırmaları bu yüzden klasik tarafı kayırır.
+
+\subsection{Pekiştirmeli öğrenme ajanları}
+
+Ajanlar aynı simülatörü bir Gymnasium arayüzüyle uçurur. Gözlem, gürültülü
+kestirimden hesaplanan 8 değerdir (1000~km biriminde konum, m/s cinsinden hız ve
+bunların simetrik logaritmaları; böylece hem 0,1~km hem 1000~km ağ tarafından
+görülebilir). Günlük ödül $r_k = 1 - w_\text{pos}\log_{10}(1 + d_k/1~\text{km}) -
+w_\text{fuel}\,\dv_k/(1~\text{m/s}) - 100\cdot\mathbb{1}[\text{kayıp}]$'tır;
+$d_k$ \Lone'e uzaklık, $w_\text{pos} = \wPos$ (DQN 1.\ koşu: \dqnOneWPos),
+$w_\text{fuel} = \wFuel$. Eğitim bölümleri 1000~km'ye kadar rastgele bir
+uzaklıkta başlar. \emph{DQN} \parencite{mnih2015} her gün 25 eylemden birini
+seçer: itkisiz kalmak ya da 8 yönden birinde $10^{-8}$, $10^{-7}$ veya
+$10^{-6}$~m/s$^2$ itki. İki koşu (\dqnSteps\ adım) eğitilmiştir; ikisi de 0
+eğitim tohumunu kullanır. \emph{PPO} \parencite{schulman2017}, $\lVert\mathbf{a}
+\rVert \le 1$ olan iki boyutlu sürekli bir eylem üretir ve bu
+\begin{equation}
+\mathbf{u} = u_\text{max}\,\lVert\mathbf{a}\rVert^{p-1}\,\mathbf{a}, \qquad
+u_\text{max} = 10^{-6}~\text{m/s}^2
+\label{eq:actionmap}
+\end{equation}
+ile itkiye çevrilir. Doğrusal eşlemede ($p = 1$) LQR'nin tutma itkisi (medyan
+$\thrLqrMedian$~m/s$^2$) $\linearActionForHold$ normlu bir eyleme karşılık gelir;
+Gauss politikası bunu hassas üretmekte zorlanır. Kübik eşlemede ($p = 3$) aynı
+itki $\lVert\mathbf{a}\rVert \approx \cubicActionForHold$ ister. Her iki eşleme
+de eğitilmiştir. Uygulamalar Stable-Baselines3 kitaplığındandır
+\parencite{raffin2021}; PPO \ppoSteps\ adım, \ppoEnvs\ paralel ortamla, öğrenme
+hızı $3\times10^{-4}$, 128--128 ağlarla eğitilmiştir (tüm hiperparametreler: Ek, Tablo~\ref{tab:hyper}). Her PPO yapılandırması üç
+eğitim tohumuyla (0, 1, 2) eğitilmiş; 50.000 adımda bir deterministik politika
+0--4 tohumlarında uçurularak puanlanmış ve en iyi kontrol noktası tutulmuştur.
+
+Model uyumsuzluğu için beş PPO ajanı daha (eğitim tohumu 0--4) \emph{alan rastgeleleştirmesiyle} \parencite{tobin2017} eğitilmiştir. Bu \emph{DR-PPO} ajanlarında her bölüm $k \sim U(0, 4)$, rastgele mevsim ve rastgele SRP katsayısı çeker.
+Gözlemleri değişmediğinden bu ajanların o anki SRP'yi çıkaracak belleği yoktur.
+Bu eksiği gidermek için üç aile daha (her biri beş tohum, aynı ayarlar)
+eğitilmiştir: son on gözlemi ve eylemi gören \emph{MEM-PPO}; itkisi $\rho = 1$'li
+bir Bias-LQR'ninkine eklenen ve filtrenin kestirimlerini de gören, eylemi sıfırken tam olarak Bias-LQR olan artık PÖ \parencite{johannink2019,silver2018} ajanı \emph{RES-PPO}; ve politika ile değer ağlarının önüne 128 birimli bir LSTM
+\parencite{hochreiter1997} konmuş, yalnız o anki gözlemi gören \emph{LSTM-PPO}.
+Ay deneyleri için Ay da rastgeleleştirmeye katılarak \emph{DR-PPO-M} ve
+Harmonic-LQR üzerinde artık ajan \emph{RES-PPO-M} eğitilmiştir.
+
+Simülatör, tüm kontrolcüler, eğitilmiş modeller ve ham sonuçlar açık kaynaklıdır;
+bu rapordaki her sayı ve tablo ham CSV dosyalarından bir betik tarafından
+üretilmektedir ve birim testleriyle denetlenmektedir.
+
+\todo{Kod deposunun bağlantısını ekle ya da ekleme (adres kullanıcı adını
+gösteriyor; arXiv zamanlaması K4 kararına bağlı).}
+
+% ===========================================================================
+\section{Proje İş-Zaman Çizelgesi}
+
+Çalışma, aşağıdaki iş paketleriyle Ekim 2026--Ocak 2027 arasında
+yürütülmüştür (Tablo~\ref{tab:zaman}). Tarihler, kod deposundaki kayıt
+geçmişine dayanmaktadır.
+
+\begin{table}[ht]
+\centering
+\caption{Proje iş-zaman çizelgesi.}
+\label{tab:zaman}
+\begin{tabular}{lcccc}
+\toprule
+İşin tanımı & Ekim & Kasım & Aralık & Ocak \\
+\midrule
+Literatür taraması & X & X & & \\
+Simülatör, Lagrange noktaları, doğrulama (Faz 1--2) & X & & & \\
+LQR taban çizgisi, yakıt--doğruluk taraması (Faz 3) & X & & & \\
+DQN, PPO, sağlamlık, tohum çalışması (Faz 4--5) & X & & & \\
+Taslak makale, tek komutla yeniden üretim (Faz 6) & X & & & \\
+Model uyumsuzluğu: dışmerkezlik, SRP (Faz 7) & & X & & \\
+Bellek ve artık PÖ, taze tohumlar (Faz 8) & & X & & \\
+LSTM, Ay, uçmuş görevlerle kıyas (Faz 9) & & X & & \\
+Bağımsız denetim ve düzeltmeler & & X & & \\
+3B halo, gürültü, Dünya--Ay (Faz 10) & & X & & \\
+Proje raporunun yazımı & & X & X & \\
+Başvuru & & & & X \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\FloatBarrier
+\section{Bulgular}
+
+\subsection{LQR'nin yakıt--doğruluk eğrisi ve ana karşılaştırma}
+
+$\rho$, \rhoDecades\ mertebe boyunca tarandığında LQR tutmada yılda
+\holdDvMin--\holdDvMax~m/s harcayarak \holdDistMax--\holdDistMin~km ortalama
+uzaklık sağlar. Toparlanmada eğri tekdüze değildir: en ucuz kazanç ortadadır
+($\rho \approx \acqBestRho$, \acqBestDv~m/s) ve \emph{daha tembel} kazançlar
+\emph{daha pahalıdır}, çünkü kontrolcü beklerken kararsız mod büyümeye devam
+eder. Tablo~\ref{tab:main} test sonuçlarını özetler. Tüm öğrenen kontrolcüler
+aracı her bölümde tutmuştur; soru yalnızca yakıt ve doğruluktur. DQN, iki
+koşusunda ve iki senaryoda LQR'nin ($\rho = 3$) \dqnRatioMin--\dqnRatioMax\ katı
+yakıt harcamıştır. İki koşu da aynı eğitim tohumunu kullandığından bu aralık tek
+tohumlu bir sonuçtur. Kübik eşlemeli PPO tutmada \cubHoldDv~m/s harcayarak
+LQR'nin \lqrHoldDv~m/s'sine çok yaklaşmıştır.
+
+\begin{table}[ht]
+\centering
+\caption{Test sonuçları (tohum 100--119). Tutma \Lone'de, toparlanma 1000~km uzakta başlar; ``mesafe'', \Lone'e ortalama uzaklıktır. DQN 2.\ koşu 0 eğitim tohumuyla eğitilmiştir; PPO satırları üç eğitim tohumu üzerinden ortalama $\pm$ standart sapmadır; ``Tutulan'', bir yıl boyunca tutulan bölümlerin oranıdır.}
+\label{tab:main}
+\setlength{\tabcolsep}{2.5pt}
+\input{generated/tab_main_tr}
+\end{table}
+
+\subsection{Aynı doğrulukta adil karşılaştırma}
+
+Ajanlar LQR ($\rho = 3$) ile tam aynı doğrulukta tutmaz ve yakıt her zaman
+doğrulukla takas edilebilir. Bu yüzden her model, aynı ortalama uzaklığa
+ayarlanmış LQR ile karşılaştırılmıştır: LQR, $10^{-3}$ ile $10^4$ arasında
+\sweepRhoCount\ $\rho$ değeriyle test tohumlarında taranmış ve modelin
+uzaklığındaki LQR yakıtı log--log aradeğerlemeyle okunmuştur. Tutmada kübik
+eşlemeli ajan aynı doğrulukta LQR'nin \cubRatioMin--\cubRatioMax\ katı yakıt
+harcar (ortalama \cubHoldRatio), doğrusal eşleme \linHoldRatio. Toparlanmada kübik
+ajan \cubAcqRatioMin--\cubAcqRatioMax\ kat harcar ya da domine edilir (tohum başına oranlar: Ek, Tablo~\ref{tab:ratio}).
+Şekil~\ref{fig:tohum} bunu gösterir: \textbf{hiçbir model, hiçbir eğitim
+tohumunda ve senaryoda LQR eğrisine ulaşamamıştır.}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{tohum_calismasi}
+\caption{Üç eğitim tohumundan PPO modelleri (işaretler) ile LQR'nin
+yakıt--doğruluk eğrisi, test tohumları (düz çizgi: $\dv$ en küçüğüne kadar
+$\rho$; noktalı: toparlanmada daha pahalı olan tembel kazançlar). Tüm modeller
+LQR eğrisinin üstündedir.}
+\label{fig:tohum}
+\end{figure}
+
+\textbf{Farkın nedeni eylem gösterimidir.} LQR'nin günlük itkisinin medyanı
+$\thrLqrMedian$~m/s$^2$'dir; bu, DQN'nin sıfır olmayan en küçük eylemi olan
+$10^{-8}$~m/s$^2$'nin çok altındadır. DQN 1.\ koşu bu en küçük düzeyi
+\thrDays\ günden \dqnOneSmall\ tanesinde ateşler; 2.\ koşu \dqnTwoCoast\ gün itkisiz kalır
+ama \dqnTwoMid\ gün $10^{-7}$~m/s$^2$ ile aşırı düzeltir. Kübik PPO'nun medyan
+itkisi $\thrPpoMedian$~m/s$^2$ ile neredeyse LQR'ninkine eşittir: doğru itki
+ölçeğini öğrenmiştir. Doğrusal ve kübik yapılandırmalar yalnızca
+Denklem~\eqref{eq:actionmap} ile verilen eşlemede ayrılır; üç tohumda doğrusal eşleme kübiğin tutma
+yakıtının \linCubHoldMin--\linCubHoldMax, toparlanma yakıtının
+\linCubAcqMin--\linCubAcqMax\ katını harcar ve iki yapılandırma örtüşmez.
+\textbf{DQN--LQR farkının çoğu öğrenme algoritmasından değil, eylem
+gösteriminden gelmiştir.}
+
+\textbf{Tek koşular yanıltabilir.} Tüm hatalar 8 katına kadar ölçeklendiğinde (Ek, Tablo~\ref{tab:robust}) hiçbir kontrolcü bölüm kaybetmemiş, PPO'nun yakıt fazlası ise gürültüyle büyümüştür
+(nominalde LQR'nin \noiseOverNomMin--\noiseOverNomMax, 8 katta
+\noiseOverHiMin--\noiseOverHiMax\ katı). 3000~km'den toparlanmada itki sınırına
+doyurulmuş LQR \satLostThree\ bölüm kaybederken PPO 0 eğitim tohumu tümünü
+tutmuş ve bu önce PÖ'nün bir üstünlüğü olarak raporlanmıştır.
+\textbf{1 ve 2 eğitim tohumları doyurulmuş LQR ile birebir aynı bölümleri
+kaybetmiştir}; bu yöntemin değil, tek bir eğitim koşusunun özelliğidir. Benzer
+biçimde 0 tohumunun tutma oranı (\cubSeedZeroHoldRatio) tohumlar arası aralığı
+(\cubRatioMin--\cubRatioMax) temsil etmemektedir.
+
+\subsection{Model uyumsuzluğu}
+
+Tablo~\ref{tab:mismatch}, kontrolcülerin modelinde olmayan dışmerkezlik ve SRP
+altında sonuçları verir. ``$\times$ en iyi klasik'', bir modelin $\dv$'sinin, en
+az onun kadar yakın tutan en ucuz klasik tasarımın (herhangi bir aile, $\rho$ ve
+$r_\text{ref}$) $\dv$'sine oranıdır. Dışmerkezlik neredeyse zararsızdır:
+$e = \mmEccKfour$ ($k = 4$) bile LQR'nin tutma maliyetini \mmEccDvKfour~m/s'de
+bırakır (nominal: \mmNomDvLqr). Değişimin tamamı SRP'den gelir: $k = 1$'de
+$\rho = 1$'li LQR \mmLqrHoldDistKone~km'ye kayar ve \mmLqrHoldDvKone~m/s, yani
+nominal maliyetinin yaklaşık \mmDvGrowthKone\ katını harcar. SRP altında
+ofset, kuvvetin ittiği ve \Lone'in kararsız olduğu yönde büyüdüğünden daha
+gevşek LQR kazançları artık yakıt kazandırmaz. Bias-LQR ise kuvveti kestirir ve
+yerçekiminin onu dengelediği Güneş tarafına park eder: $k = 1$'de en ucuz tasarımı
+\mmCheapDistKone~km'de \mmCheapDvKone~m/s harcar.
+
+\begin{table}[ht]
+\centering
+\caption{Model uyumsuzluğu, test tohumları. $k$, Dünya'nın dışmerkezliğini ve
+SRP'yi ölçekler ($k = 1$ gerçekçi). LQR ve Bias-LQR $\rho = 1$, $r_\text{ref} =
+1000$~km'dir; PPO 3, DR-PPO 5 eğitim tohumunun ortalamasıdır. Son iki sütun
+eğitim tohumları üzerinden ortalama $\pm$ standart sapmadır. Tüm bölümler tutulmuştur.}
+\label{tab:mismatch}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_mismatch_tr}
+\end{table}
+
+Hiçbir PÖ ajanı bölüm kaybetmemiştir. SRP'yi hiç görmemiş nominal PPO ajanları
+tutmada en iyi klasik yakıtın \mmPpoHoldMin--\mmPpoHoldMax, toparlanmada
+\mmPpoAcqMin--\mmPpoAcqMax\ katını harcar. DR-PPO her $k > 0$ değerinde \Lone'i
+\mmDrDistMin--\mmDrDistMax~km içinde, her $\rho = 1$ klasik tasarımdan daha sıkı
+tutar ve kendi doğruluğunda en iyi klasik yakıtın yalnızca
+\mmDrHoldMin--\mmDrHoldMax\ katını harcar. Yine de \textbf{\mmRlRuns\ PÖ test
+durumunun \mmRlDominated\ tanesi domine edilmiştir}; bunların \mmBiasBest\ tanesinde
+domine eden en ucuz tasarım Bias-LQR'dir. Geniş $r_\text{ref}$ taraması
+yapılmasaydı DR-PPO $k = 4$'te her klasik tasarımdan daha doğru görünecekti; bu
+sonuç yalnızca klasik tarafın dar ayarlanmasından doğmuştur. Sağlamlığın bir
+bedeli de vardır: $k = 0$'da DR-PPO en iyi klasik yakıtın \mmDrRatioKzero\ katını
+harcar; belleği olmadığından ortalama bir SRP varmış gibi itki verir (0 tohumu SRP
+yokken \Lone'in \mmDrSunwardKzero~km Güneş tarafında durur).
+
+\subsection{Eksik bilgiyi vermek: bellek, artık PÖ ve LSTM}
+
+Tablo~\ref{tab:phase8} ve Şekil~\ref{fig:cephe} bellek ve artık PÖ sonuçlarını
+verir. \textbf{Bellek yardımcı olmamıştır:} MEM-PPO, \peMemCases\ $k$/senaryo
+bileşiminin \peMemWorseCases\ tanesinde DR-PPO'dan kötüdür ve eğitim tohumları
+arasında çok daha fazla değişir. \textbf{Artık PÖ klasik cepheye ulaşmıştır:}
+$k = 0{,}5$--2 tutmada \peResNondomOf\ tohum/şiddet durumunun \peResNondomCases\
+tanesi domine edilmez ve $\dv$'leri zarfın \peResEnvMin--\peResEnvMax\ katıdır.
+Ajan tabanını cephe \emph{boyunca} daha sıkı izlemeye doğru kaydırır: $k = 1$'de
+Bias-LQR tabanı \peBaseDistKone~km'yi \peBaseDvKone~m/s'ye, artık eklenince
+kontrolcü \peResDistKone~km'yi \peResDvKone~m/s'ye tutar. Toparlanmada ise artık
+yakıt ekler (zarfın \peResAcqMin--\peResAcqMax\ katı; \peResAcqOf\ durumun
+\peResAcqDom\ tanesi domine).
+
+\begin{table}[ht]
+\centering
+\caption{Bellek ve artık PÖ, test tohumları: $\dv$'nin, en az aynı doğruluktaki
+en ucuz klasik tasarımın (\mmDesigns\ tasarım arasından) $\dv$'sine oranı,
+5 eğitim tohumu üzerinden ortalama $\pm$ standart sapma; son sütun, hiçbir klasik
+tasarımın domine etmediği RES-PPO tohumlarının sayısı.}
+\label{tab:phase8}
+\setlength{\tabcolsep}{5pt}
+\input{generated/tab_phase8_tr}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{cephe_k1}
+\caption{Gerçekçi dışmerkezlik ve SRP altında ($k = 1$), test tohumları:
+klasik ailelerin alt zarfları (çizgiler; $\rho$ ve $r_\text{ref}$ üzerinden) ve
+her eğitim tohumundan PÖ ajanları (işaretler). RES-PPO, tabanını (çarpı)
+Bias-LQR cephesi boyunca kaydırır; diğer ajanlar cephenin üstündedir.}
+\label{fig:cephe}
+\end{figure}
+
+\textbf{Tutulan model, az eğitilmiş bir artıktır.} Her RES-PPO modeli ilk kontrol
+noktasıdır: \resCkBestStep\ adımda, yani toplam \resCkTotalSteps\ adımlık eğitimin \%\resCkPctTrained\ kadarında. Seçim skoru en yüksek burada
+(\resCkFirstMin--\resCkFirstMax) olmuş, eğitim ilerledikçe
+sonda \resCkLastMin--\resCkLastMax\ değerine düşmüştür (Şekil~\ref{fig:res}); sıfır artıkla
+tabanın kendisi daha da yüksek skor alır (\resCkBase). Nedeni, eğitim ödülü ile
+seçim skoru arasındaki uyumsuzluktur: bir yıllık bölümde ödül uzaklığı yakıta göre
+skordakinden yaklaşık \resCkWeightRatio\ kat ağır tartar. Eğitim ajanı daha sıkı
+ve pahalı izlemeye iter, skor bunu cezalandırır ve tabana en yakın kontrol noktası
+kazanır. Bu nedenle artık sonuçları yakınsamış bir politikanın değil, tabanını
+cephe boyunca kaydıran hafif eğitilmiş bir düzeltmenin sonuçlarıdır. RES-PPO-M
+için de aynı durum geçerlidir (skor \resmCkFirstMin--\resmCkFirstMax\ değerinden \resmCkLastMin--\resmCkLastMax\ değerine düşer, taban \resmCkBase).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{res_kontrol_noktalari}
+\caption{Artık ajanların tüm kontrol noktalarının model seçim skoru (tohum 0--4,
+yüksek daha iyi), her aile için beş eğitim tohumu. İki aile de ilk kontrol
+noktasını tutar (siyah nokta); kesikli çizgi, aynı biçimde uçurulan tek başına
+taban kontrolcüdür.}
+\label{fig:res}
+\end{figure}
+
+\textbf{Taze tohumlarda doğrulama.} Yüzde birin altındaki farklar özen
+gerektirdiğinden tutma iddiası 100 taze tohumda, şiddet başına
+\lcConfDesigns\ Bias-LQR ve LQI tasarımına karşı, tohumlar üzerinden eşleştirilmiş
+bootstrap ile yeniden sınanmıştır. RES-PPO \peConfCases\ durumun
+\the\numexpr\peConfCases-\peConfDominated\relax\ tanesinde domine edilmez ve zarfın
+\peConfEnvMin--\peConfEnvMax\ katındadır. Ajanların çevresinde iki parametreli
+Bias-LQR ailesinde yapılan yoğun aramada (şiddet başına \peFsDesigns\ tasarım)
+hiçbir tasarım \peFsCases\ ajanın hiçbirini domine etmez; \peFsBelow\ ajan zarfın
+en çok \%\peFsMarginMax\ altındadır. \textbf{Artık PÖ, SRP altında tutmada klasik
+cepheye ulaşır ama onu anlamlı ölçüde ilerletmez}: aynı doğrulukta en büyük
+tasarruf yılda \peFsSaveMax~m/s'dir.
+
+\textbf{LSTM-PPO.} MEM-PPO'nun başarısızlığının ağ mimarisinden mi yoksa
+gözlemlerdeki bilginin yetersizliğinden mi geldiği LSTM-PPO ile ayrılmıştır.
+LSTM-PPO, SRP'li \lsPertCases\ durumun \lsPertWin\ tanesinde aynı eğitim
+tohumlu DR-PPO'dan daha az yakıt harcar (tutmada tohumlar ortalamasında
+\%\lsHoldSaveMin--\lsHoldSaveMax, tekil tohum/şiddet durumlarında
+\%\lsHoldSaveCaseMin--\lsHoldSaveCaseMax\ daha az). Bilgi gözlemlerdeydi;
+tekrarlayan ağ onu çıkarmış, aynı bütçeyle yığılmış pencere çıkaramamıştır.
+Test tohumlarında tutmada \lsNondomOf\ durumun \lsNondom\ tanesi \mmDesigns\ tasarımca domine edilmemiştir. Bunun cepheye ulaşmak anlamına gelip gelmediği,
+tohumlar ayrı tutularak sınanmıştır: şiddet başına \lcGrid\ tasarımlık yoğun bir
+klasik ızgara (Bias-LQR filtresinin rastgele yürüyüş adımı $\sigma_d$ ve LQI'nin
+integral süresi dahil) \lcScreenFirst--\lcScreenLast\ eleme tohumlarında elenmiş,
+seçilen \lcKeptMin--\lcKeptMax\ tasarım ve ajanlar taze tohumlarda uçurulmuştur
+(Tablo~\ref{tab:lstm-check}). Yalnızca varsayılan filtreli tasarımlara karşı
+\lcCases\ durumun \lcNondomDefault\ tanesi domine edilmez. \textbf{Filtrenin rastgele yürüyüşü de ayarlanınca domine edilmeyen durum sayısı \lcNondom/\lcCases\ olur:} LSTM-PPO zarfın \lcEnvMin--\lcEnvMax\ katındadır ($k \ge 1$'de en
+çok \lcEnvKoneMax), tüm bootstrap aralıkları 1'in üstündedir. Ayrıca SRP yokken
+($k = 0$) bellek yakıta mal olur (DR-PPO'nun \lsKzeroVsDr\ katı) ve toparlanmada
+\lsAcqOf\ durumun \lsAcqDom\ tanesi domine edilir. LSTM-PPO, Kalman filtresinin
+yaptığını ayarlı bir filtreden biraz daha kötü yapmayı öğrenmiştir.
+
+\begin{table}[ht]
+\centering
+\caption{LSTM-PPO, SRP'li tutma, taze tohumlar 200--299: eğitim tohumu başına
+yakıt ve ortalama uzaklık, aynı uzaklıkta klasik zarfa oran (\%95 eşleştirilmiş
+bootstrap aralığıyla) ve bir klasik tasarımın onu domine edip etmediği.
+``Varsayılan filtre'': şiddet başına \lcConfDesigns\ doğrulama tasarımı;
+``ayarlı filtre'': bunlar artı eleme tohumlarından seçilen tasarımlar.}
+\label{tab:lstm-check}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_lstm_check_tr}
+\end{table}
+
+\subsection{Ay: sabit bileşenin üstünde salınan bir bozucu}
+
+SRP altında klasik taraf cephede kalmıştır, çünkü sabit kuvvet kestirimcisi
+neredeyse sabit bir itmeyi yakalar. Ay'ın çekimi ise sabit bir bileşenin üstüne
+bu kestirimcinin izleyemeyeceği bir salınım ekler. İki koşul uçurulmuştur: CR3BP
+artı Ay (``yalnız Ay'') ve $k = 1$ artı Ay. Klasik taraf \moDesigns\ tasarımla
+(LQR, LQI, Bias-LQR, Harmonic-LQR) taranmıştır. \textbf{Klasik çözüm işe yarar:}
+\Lone'in 10~km içinde kalmak Harmonic-LQR'ye yalnız Ay altında yılda
+\moHarmTenOnly~m/s ($k = 1$'de \moHarmTenKone) mal olurken, kuvveti sabit
+modelleyen Bias-LQR'ye \moBiasTenOnly\ ve \moBiasTenKone~m/s mal olur. Ay'ı hiç
+görmemiş ajanların hepsi domine edilir (Tablo~\ref{tab:moon}); SRP altında en iyi
+ajan olan LSTM-PPO burada en iyi klasik yakıtın \lsMoonAll\ katını harcar: genel
+olarak modellenmemiş kuvvetleri değil, eğitildiği kuvveti kestirmeyi öğrenmiştir.
+
+\begin{table}[ht]
+\centering
+\caption{Ay, tutma, test tohumları: $\dv$'nin, en az aynı doğruluktaki en ucuz
+klasik tasarımın $\dv$'sine oranı; Ay'ı modellemeyen aileler (LQR, LQI, Bias-LQR)
+ve Harmonic-LQR dahil dört aile arasında, kaba tarama, 5 eğitim tohumu üzerinden
+ortalama $\pm$ standart sapma; son sütun yoğun aramadan sonra domine edilmeyen
+tohumlar ($k = 1$ + Ay'da DR-PPO-M ve RES-PPO-M için filtre aramasından sonra,
+Tablo~\ref{tab:k3}). $^{\dagger}$Ay ile eğitilmiştir.}
+\label{tab:moon}
+\input{generated/tab_moon_tr}
+\end{table}
+
+Ay ile eğitilen DR-PPO-M, $k = 1$'de Ay'ı modellemeyen en iyi klasik tasarımın
+\moDrmAgnMin--\moDrmAgnMax\ katı yakıt harcar: Ay'ı modellemeyen tasarımların
+kaçırdığını veriden öğrenmiştir. Bu karşılaştırmalarda Kalman filtrelerinin süreç
+gürültüsü ($\sigma_d$) ve LQI'nin integral süresi sabit tutulmuştu. Bunlar da
+$k = 1$ + Ay tutmada taranmıştır: $\sigma_d$, $\kThreeBwMin$ ile
+$\kThreeBwMax$~m/s$^2$ arasında \kThreeNBw\ değer, integral süresi
+\kThreeTintMin--\kThreeTintMax~gün (\kThreeNTint\ değer), her biri
+\kThreeNRref\ $r_\text{ref}$ ve \kThreeNRho\ $\rho$ değeriyle; toplam
+\kThreeDesigns\ tasarım. Taze tohumları temiz tutmak için her tasarım önce başka
+hiçbir yerde kullanılmayan \kThreeNScreen\ eleme tohumunda elenmiş, eleme zarfından en çok \%\kThreeMargin\ uzaktaki \kThreeFinal\ tasarım taze ve test tohumlarında
+uçurulmuştur.
+
+\begin{table}[ht]
+\centering
+\caption{DR-PPO-M'ye karşı filtreleri ayarlanmış klasik tasarımlar, $k = 1$ +
+Ay, tutma, taze tohumlar: ortalama uzaklık ve yıllık $\dv$, filtre aramasından
+önce ve sonra zarf oranı, eşleştirilmiş bootstrap \%95 aralığı ve hiçbir
+tasarımın ajanı domine etmediği yeniden örneklemlerin payı.}
+\label{tab:k3}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_k3_tr}
+\end{table}
+
+\textbf{Sonuç önceki iddiayı geri çekmektedir} (Tablo~\ref{tab:k3}). Daha hızlı
+bir Harmonic-LQR filtresi ($\sigma_d$ = $\kThreeBwBestMin$--$\kThreeBwBestMax$
+m/s$^2$) cepheyi aşağı çeker: DR-PPO-M 2 ve 4 tohumları zarfın \kThreeBeforeTwo\
+ve \kThreeBeforeFour\ katından \kThreeAfterTwo\ ve \kThreeAfterFour\ katına çıkar.
+\kThreeOf\ tohumdan yalnızca \kThreeFreshNd\ tanesi (tohum \kThreeBestSeed)
+domine edilmeden kalır; zarfın \%\kThreeBestPct\ altındadır (yılda
+\kThreeBestSave~m/s), bootstrap aralığı [\kThreeBestLo; \kThreeBestHi] olup
+yeniden örneklemlerin \%\kThreeBestPnd\ kadarında domine edilmez: cephenin altında değil,
+istatistiksel çözünürlüğü içinde cephenin üzerindedir. Test tohumları da aynı
+sonucu verir (\kThreeOf\ tohumdan \kThreeTestNd\ tanesi domine edilmez).
+RES-PPO-M her tohumda domine edilir (zarfın
+\kThreeResmEnvMin--\kThreeResmEnvMax\ katı). Ayarlama, Ay'ı modellemeyen
+Bias-LQR'yi de güçlendirir; DR-PPO-M taze tohumlarda bu tasarımların yine de
+\kThreeAgnMin--\kThreeAgnMax\ katı yakıt harcar. Toparlanmada (ayarlanmamış tarama) \moRecOf\ PÖ tohum/koşul durumu içinde domine edilmeyen durum sayısı \moRecNd/\moRecOf\ olarak bulunmuştur.
+
+\subsection{Uçmuş görevlerle akla yatkınlık kontrolü}
+
+Tablo~\ref{tab:missions}, $k = 1$'deki yıllık $\dv$ değerlerini uçmuş libration
+noktası görevlerinin yayımlanmış maliyetleriyle karşılaştırır. Görevler aynı
+değildir: SOHO, ACE ve WIND $10^5$~km genlikli halo ya da Lissajous yörüngelerinde
+yılda yaklaşık dört anlık manevra yapar \parencite{roberts2011}; buradaki
+kontrolcüler düzlemsel modelde noktanın kendisini günlük küçük itkiyle tutar.
+Karşılaştırma yalnızca mertebeyi gösterebilir ve mertebe tutmaktadır: uçmuş
+\Lone\ görevleri yılda \msFlownMin\ ile \msLowerBoundDv~m/s'nin biraz üstü
+arasında harcamıştır \parencite{dunham2001,roberts2011}; üst değer olan
+\msFlownMax~m/s, JWST'nin muhafazakâr fırlatma öncesi bütçesidir
+\parencite{dichmann2014}. En ucuz klasik tasarım SRP'nin kaydırdığı dengeye doğru
+ortalama \msLooseDist~km kayarak \msLooseDv~m/s harcar; 10~km içinde kalmak
+\msTightDv~m/s'ye mal olur ve bunun çoğu, bir halo yörüngesinin şekline kattığı
+SRP itmesini iptal etmeye gider. Öğrenen kontrolcüler aynı aralıktadır.
+
+\begin{table}[ht]
+\centering
+\caption{Uçmuş görevlerin ve bu çalışmanın ($k = 1$, Ay'sız ve Ay'lı, tutma, test
+tohumları) yıllık konum koruma $\dv$'si. $^{*}$Türetilmiş: ortalama manevra
+büyüklüğü $\times$ yılda dört manevra (\msDerivedNote; kaynak ACE ve WIND için
+yılda yaklaşık 1~m/s bildirir). $^{+}$``Biraz üstü'' olarak bildirilmiştir.
+$^{\dagger}$Muhafazakâr fırlatma öncesi bütçe, harcanmış $\dv$ değil. Görevler
+farklıdır; yalnızca mertebeler karşılaştırılmalıdır.}
+\label{tab:missions}
+\setlength{\tabcolsep}{2.5pt}
+\input{generated/tab_missions_tr}
+\end{table}
+
+\subsection{Üç boyut, navigasyon hatası ve Dünya--Ay (Faz 10)}
+\label{sec:faz10}
+
+Simülatör, aynı hata ve yakıt modeliyle üç boyuta ve her kütle oranına
+genelleştirilmiştir (düzlemde eski simülatörü $10^{-16}$ bağıl hassasiyetle yeniden
+üretir). Uydu artık bir \emph{referansı} izler. Halo yörüngesi, Richardson'ın
+üçüncü derece yaklaşımından \parencite{richardson1980} diferansiyel düzeltmeyle
+\parencite{howell1984} bulunmuş, $\max|z| = \hlAz$~km'lik kuzey \Lone\ halosudur:
+periyodu \hlPeriod~gün, $y$ yarı genişliği \hlAy~km'dir (SOHO'ya yakın); kararsız
+Floquet çarpanı \hlLambda, e-katlanma süresi \hlEfold~gündür. Dünya--Ay
+probleminde ($\mu = \emMu$) $L_1$ ve $L_2$ Ay'dan \emOneKm\ ve \emTwoKm~km
+uzaktadır ve hatalar \emOneEfold\ ve \emTwoEfold~günde $e$ katına çıkar; bu
+yüzden kontrol 6 saatte bir yapılır. Beş klasik aile taranmıştır: ham veriyle
+periyodik LQR; yalnız kararsız Floquet modunu iptal eden klasik halo yöntemi
+\parencite{simo1987}; genişletilmiş Kalman filtresi (EKF) ile LQR (LQG); sabit
+kuvveti de kestirip iptal eden Bias-LQG; ve EKF üzerinde Floquet. PPO ajanları
+(her aile 5 tohum) ham veriyi, EKF kestirimini (sabit kuvvet durumu yok; SRP
+altında yanlı) ya da halo'da Bias-LQG filtresinin konum ve kuvvet kestirimini
+(BEKF) görür. Ajanlar tüm klasiklerle ve kendi türünden ailelerle (ham ajanlar
+\emph{filtresiz}: LQR, Floquet; diğerleri \emph{filtreli}) karşılaştırılmıştır;
+LQG ham ajanla aynı ölçümü alır, farkı filtresidir (Tablo~\ref{tab:faz10}).
+
+\textbf{Halo.} CR3BP'de filtre belirleyicidir: 0,6~km içinde en ucuz ham LQR
+yılda \hlRawLqrDv, en ucuz LQG \hlLqgDv~m/s harcar. Ajanlar zarfın
+\pxHaloRawKzeroHoldEnvMin--\pxHaloRawKzeroHoldEnvMax\ katındadır; tek başına ham
+LQR bile hepsini domine eder (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax\ kat).
+SRP eklenince oran \pxHaloRawKoneHoldEnvMin--\pxHaloRawKoneHoldEnvMax'e iner:
+SRP'yi bir yıl iptal etmek ($a_{\mathrm{SRP}}\times 1$~yıl $\approx \srpCancelDv$~m/s)
+ortak tabandır ve oranları 1'e çeker. Zarfın doğru ucu Bias-LQG'dir
+(\hlOneBiasDistMax~km'de \hlOneBiasDvMin, en doğru tasarım \hlOneBiasDistMin~km'de
+\hlOneBiasDvMax~m/s). Filtresiz ailelere karşı ham ajanların
+\pxHaloRawKoneHoldSameN'ü tutmada \pxHaloRawKoneHoldSameMin--\pxHaloRawKoneHoldSameMax\
+kat yakıt harcar, kalan \pxHaloRawKoneHoldSameNan'si tüm filtresiz tasarımlardan
+doğrudur; toparlanmada hepsi domine edilir. BEKF ajanları zarfın
+\pbHaloBekfKoneAllMin--\pbHaloBekfKoneAllMax\ katına yaklaşır, ama hepsini aynı
+filtreyi kullanan Bias-LQG domine eder. \hlBestStepOf\ halo ajanının
+\hlBestStepEarly\ tanesi 500 bin adımda ya da önce seçilmiştir (seçim skoru
+mesafeyi ödülden az ağırlıklandırır); 3M adımlık son noktalar \pqCompareN\
+durumun \pqAccExp\ tanesinde daha doğru ve daha pahalıdır, hepsi domine edilir.
+Ham ve EKF'li \pqRerunOf\ son noktanın \pqRerunN\ tanesi (\pqRerunList) ilk
+değerlendirmede ayrışan yeni bir eğitimdendir. CR3BP halosunu dışmerkez problemde katı biçimde izlemek ise yılda
+\eccDvMin--\eccDvMax~m/s'ye mal olur; uçmuş görevler bu yüzden referansı tam
+efemeris modelinde tasarlar.
+
+\textbf{Navigasyon hatası.} Düzlemsel \Lone\ noktasında ($k=1$) hata
+0,1--10 katına çıkarıldığında DR-PPO zarfın \nnDrFpointoneMin--\nnDrFpointoneMax\
+katından \nnDrFtenMin--\nnDrFtenMax\ katına çıkar; hata rastgeleleştirilerek
+eğitilen DRN-PPO 10 katta \nnDrnFtenMin--\nnDrnFtenMax'tedir. Kalman filtresi
+üzerine kurulu RES-PPO 10 katta bile \nnResFtenMin--\nnResFtenMax'te kalır.
+Yalnız ham LQR'ye karşı DR-PPO 1 katta \nnDrFoneLqrMin--\nnDrFoneLqrMax,
+3 katta \nnDrFthreeLqrMin--\nnDrFthreeLqrMax\ (\nnDrFthreeLqrDom/5 domine),
+10 katta \nnDrFtenLqrMin--\nnDrFtenLqrMax\ (\nnDrFtenLqrDom/5 domine) katı yakıt
+harcar: ağ orta düzey gürültüyü ham LQR'den iyi süzer, Kalman filtresi daha iyi.
+
+\textbf{Dünya--Ay.} Ham LQR $L_1$'de yılda \emOneRawLqrDv, LQG \emOneLqgFloor~m/s
+harcar. Ham PPO zarfın \pxEmOneRawKzeroHoldEnvMin--\pxEmOneRawKzeroHoldEnvMax\
+katındadır, ama filtresiz klasiklerin yalnızca
+\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax\ katını harcar
+(\pxEmOneRawKzeroHoldSameNondom/5 domine edilmeyen; taze tohumlarda
+\pgEmOneRawKzeroSameMin--\pgEmOneRawKzeroSameMax). EKF'li ajanlar zarfın
+\pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax\ katındadır (taze tohumlarda
+\pfEmEkfEnvMin--\pfEmEkfEnvMax). Taze tohumlar ortalamanın
+gizlediği bir hatayı da gösterir: $\emTailEkfOf\times\emTailSeeds$ bölümün
+\emTailEkfEpisodes'sinde (\emTailEkfOf\ ajandan \emTailEkfAgents'inde) ajan bir itki
+döngüsüne girer ve uyduyu \emTailEkfWorstDist~km içinde tutarken yılda
+\emTailEkfWorst~m/s'ye kadar, medyanının on katından fazla harcar. Aynı
+tohumlarda zarfa yakın \pTailDesigns\ klasik tasarım en fazla
+\pTailClassicalMax\ kat harcar; halo ajanlarında da 10 katı aşan bölüm yoktur.
+Dünya--Ay modeli saf
+CR3BP'dir (Güneş, Ay'ın dışmerkezliği ve SRP yok); yöntemin taşınması, Ay
+programının libration noktası görevlerine uygulanabilirliğine ilk adımdır.
+
+\begin{table}[ht]
+\centering
+\caption{Faz 10, tutma: her ailenin 5 ajanının zarf oranı (aralık) ve
+köşeli parantezde domine edilmeyen ajan sayısı; tüm klasiklere ve kendi
+türünden (filtresiz ya da filtreli) ailelere karşı, test ve taze (200--299)
+tohumlarda. (3): yalnız 3 ajanın oranı var, diğerleri tüm
+tasarımlardan doğru; $^\dagger$: en ucuz Pareto tasarımından az doğru
+ajan var, oranı o tasarıma göredir (alt sınır).}
+\label{tab:faz10}
+\small\setlength{\tabcolsep}{2pt}
+\input{generated/tab_phase10_tr}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{faz10}
+\caption{(a) Dünya--Ay $L_1$, tutma: klasik tasarımlar (noktalar) ve ajanlar.
+(b) Düzlemsel \Lone, $k = 1$: ajan $\dv$'sinin klasik zarfa oranı (5 tohumun
+medyanı) navigasyon hatasına göre.}
+\label{fig:faz10}
+\end{figure}
+
+% ===========================================================================
+\FloatBarrier
+\section{Sonuç ve Tartışma}
+
+\textbf{LQR neden kazanıyor?} \Lone\ yakınında sapmalar bin kilometrenin
+altında kalır; burada doğrusallaştırılmış dinamik gerçeğe çok yakındır. Doğrusal
+dinamik ve karesel maliyet için LQR, durum biliniyorsa optimal kontrolcüdür ve
+kazancı gürültülü getirilerden öğrenilmek yerine tam olarak hesaplanır. Gürültülü
+kestirimle filtresiz LQR bile optimal değildir (optimal olan LQG'dir); onun bile
+geçilememesi sonucu güçlendirir. PÖ ajanı bu doğrusal yasayı, yakıt--doğruluk
+takasını yalnızca yaklaşık temsil eden bir ödülle, örneklerden yeniden keşfetmek
+zorundadır ve küçük kusurları ara sıra büyük itkiler olarak ortaya çıkar. PÖ'ye
+en elverişli doğrusal olmayan durumda (itki sınırına yakın büyük ofsetler) tek
+üstünlüğümüz tekrarlanamamıştır.
+
+\textbf{Eylem gösterimi algoritmadan daha önemlidir.} Kübik itki eşlemesi
+ortamda tek satırlık bir değişikliktir ama öğrenen kontrolcü ile LQR arasındaki
+farkın çoğunu kapatmıştır. Kullanışlı eylemler birkaç mertebeye yayıldığında,
+eylem parametrelemesi sık kullanılan küçük eylemleri üretmeyi kolaylaştırmalıdır.
+
+\textbf{Model uyumsuzluğu PÖ'ye yardım eder, klasik araç kutusu daha çok
+yardım eder.} Nominal problem için ayarlanmış LQR SRP altında bozulur ve alan
+rastgeleleştirmeli politika kutudan çıktığı gibi daha sağlamdır. Ancak modellenmemiş
+sabit bir kuvvete klasik yanıt (integral eylemi ya da bozucu kestirimcisi)
+onlarca yıllıktır ve birkaç satır koddur; onunla klasik kontrolcüler sınanan her
+şeyin Pareto cephesinde kalmıştır. Artık PÖ cepheye ulaşır; sıfır eylemin klasik
+kontrolcüyü geri verdiği, güvenilir bir klasik kontrolcü üzerinde öğrenilmiş bir
+düzeltme olarak pratikte değerlidir, ama PÖ'nün klasik kontrolü geçtiğinin kanıtı
+değildir. LSTM-PPO klasik yardım olmadan cephenin \%\lcSaveMinPct--\lcSaveMaxPct\
+üstünde kalmış, ayarlı bir filtre onu yine domine etmiştir.
+
+\textbf{PÖ ne zaman yardım eder?} Ay, bu beklentinin sınandığı durumdur ve onu
+kısmen doğrular. Ay'ı modellemeyen klasik kontrolcülere karşı Ay ile eğitilen bir
+ajan, Ay'ın frekansını kimse yazmadan, tutmada aynı doğrulukta yakıtta \%\kThreeAgnSaveMin--\kThreeAgnSaveMax\ tasarruf sağlar; toparlanmada bu üstünlük
+yoktur (Ay'ı modellemeyen en iyi tasarımın
+\moDrmRecAgnMin--\moDrmRecAgnMax\ katı). Ama Ay'ı modelleyen (birkaç düzine satırlık
+Harmonic-LQR) ve filtresini ayarlayan klasik mühendis cepheye geri döner: hiçbir
+PÖ tohumu cephenin anlamlı ölçüde altında değildir. Bu sonuçlar, bu problemde
+PÖ'nün üstünlüğünün kontrol kalitesinden değil modelleme maliyetinden geldiği
+biçiminde yorumlanmıştır: bozucu bilinmediğinde ya da modellenmesi zor olduğunda
+işe yarar, bilindiğinde küçülür.
+
+\textbf{Sınırlılıklar.} Ana karşılaştırma düzlemseldir ve noktanın kendisini
+tutar; Faz 10'daki halo yörüngesi CR3BP'de (SRP ile, dışmerkezliksiz), Dünya--Ay
+modeli saf CR3BP'dir ve seçilen halo ajanlarının çoğu erken kontrol noktasıdır. Mutlak $\dv$ değerleri gerçek görevlerle
+yalnızca mertebe olarak karşılaştırılabilir. İtki, haftalar arayla anlık manevralar
+yerine günlük güncellenen küçük sürekli bir itmedir. Ajanların itkisi sınırlı,
+klasik tasarımlarınki sınırsızdır; bu tutmada önemsiz, toparlanmada klasik tarafın
+lehinedir (Faz 10 toparlanmasında karşılaştırılan zarf tasarımları halo'da
+\thrHaloAcqMax~m/s$^2$'ye çıkar, aralıkların \%\thrHaloAcqPct'ine kadarında sınırı aşar). Modellenmemiş fizik dışmerkezlik, SRP ve dairesel, eş düzlemli bir Ay
+ile sınırlıdır; gezegenler ve tam efemeris modeli yoktur, SRP alan/kütle oranı bir
+varsayımdır. Test tohumları fazlar boyunca karar vermede kullanıldığından bir
+geliştirme kümesidir; cephe iddiaları bu yüzden taze tohumlarda yeniden
+denetlenmiştir. DQN sonucu tek eğitim tohumludur; PPO için üç tohum hâlâ azdır ve
+verilen aralıklar güven aralığı değil, en düşük değişkenlik olarak okunmalıdır.
+Artık ajanlar, ödül ile seçim skoru arasındaki uyumsuzluk yüzünden
+\resCkBestStep\ adımlık kontrol noktalarıdır. PÖ hiperparametreleri yalnızca hafifçe
+ayarlanmıştır.
+
+Özetle, Güneş--Dünya \Lone\ noktasında konum korumada, filtresiz bir LQR bile aynı
+fizik ve hatalarla eğitilen DQN ve PPO ajanları tarafından yakıt ve doğrulukta
+geçilememiştir. DQN--LQR farkının çoğu eylem gösteriminden gelmiştir. SRP eklenince
+alan rastgeleleştirmeli PPO en iyi klasik yakıta \mmDrHoldMin--\mmDrHoldMax\ kata
+kadar yaklaşmış, ama integral eylemli ya da bozucu kestirimli klasik kontrolcüler
+onu domine etmiştir. Artık PÖ cepheye ulaşmış ama onu ilerletmemiş, LSTM-PPO
+cepheye yaklaşmış ama ayarlı filtreyle domine edilmiştir. Ay altında, Ay ile
+eğitilen PPO Ay'ı modellemeyen klasik tasarımları tutmada geçmiş; Ay'ı modelleyen
+ve filtresi ayarlanan klasik tasarım ise \kThreeOf\ tohumdan \the\numexpr\kThreeOf-\kThreeFreshNd\relax\ tanesini domine etmiş, kalanından ise
+istatistiksel olarak ayırt edilememiştir. Halo'da, farklı navigasyon
+hatalarında ve Dünya--Ay'da tablo aynı, PÖ'nün üstünlüğü daha dardır: PÖ
+yalnızca filtresiz klasikleri geçer, SRP'li halo'da tutmada, Dünya--Ay'da her
+iki senaryoda;
+SRP'siz halo'da ham LQR bile tüm ham ajanları domine eder, hata 10 katına
+çıkınca ham LQR DR-PPO'nun \nnDrFtenLqrDom/5'ini domine eder. Kalman filtresi
+ya da kuvvet kestirimi verilince klasik taraf neredeyse her yerde en az onun
+kadar iyidir; 0,1 kat navigasyon hatasında ve bir Dünya--Ay $L_2$ toparlanma
+ajanında başabaştır.
+
+% ===========================================================================
+\section{Öneriler}
+
+Bu sonuçlara dayanarak sonraki çalışmalar için şunlar önerilmektedir:
+(1) Halo referansı tam efemeris modelinde tasarlanmalı ve karşılaştırma
+dışmerkezlik altında tekrarlanmalıdır. (2) Halo ajanları seçim skoruyla uyumlu
+bir ödülle, yakınsayana kadar eğitilmelidir. (3) Artık ajanlar, seçim
+skoruyla uyumlu bir ödülle yeniden eğitilmeli ve yakınsamış politikalar
+değerlendirilmelidir. (4) Ay ile eğitilen tekrarlayan politikalar ve tam efemeris
+modeli denenmelidir. (5) DQN sonucu birden çok eğitim tohumuyla tekrarlanmalıdır.
+Benzer çalışmalar yapacaklara öneriler: öğrenen bir kontrolcüyü tek bir klasik
+tasarımla değil, aynı doğruluğa ayarlanmış klasik tasarımlarla karşılaştırın;
+klasik tarafı (filtreler dahil) öğrenen tarafla aynı özenle ayarlayın; her
+sonucu birden çok eğitim tohumunda tekrarlayın; test sonuçlarına bakarak verilen
+kararlardan sonra iddiaları hiç kullanılmamış tohumlarda yeniden sınayın.
+
+\section*{Yapay Zekâ Kullanım Beyanı}
+
+\todo{Yapay zekâ araçlarının nasıl kullanıldığını (ör. simülasyon kodunun bir
+kısmının yazımı, metin taslağı) ve sonuçların nasıl denetlendiğini doğru biçimde
+yaz (K2).}
+
+\FloatBarrier
+\printbibliography[title={Kaynaklar}]
+
+% ===========================================================================
+\section*{Ekler}
+\addcontentsline{toc}{section}{Ekler}
+
+Bu bölümdeki tablolar ana metindeki sonuçları destekleyen ikincil sonuçlardır.
+
+\begin{table}[H]
+\centering
+\caption{Simülatörün hesapladığı Güneş--Dünya Lagrange noktaları. $\lambda$,
+$A$'nın özdeğerlerinin en büyük gerçel kısmıdır (boyutsuz); $e$-katlanma süresi
+$1/\lambda$'dır.}
+\label{tab:lagrange}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_lagrange_tr}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Eğitim hiperparametreleri.}
+\label{tab:hyper}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll@{\hskip 1.5em}ll}
+\toprule
+\multicolumn{2}{c}{DQN (2.\ koşu)} & \multicolumn{2}{c}{PPO} \\
+\midrule
+Adım & $10^6$ & Adım & $3\times10^6$ (8 ortam) \\
+Öğrenme hızı & $10^{-4}$ & Öğrenme hızı & $3\times10^{-4}$ \\
+Tekrar belleği & $2\times10^5$ & Ortam başına açılım & 512 \\
+Yığın boyutu & 256 & Yığın / dönem & 256 / 10 \\
+Hedef güncelleme & $10^4$ adımda bir & GAE $\lambda$ / kırpma & 0{,}95 / 0{,}2 \\
+Keşif $\varepsilon$ & 1 $\to$ 0{,}02 (\%30) & Başlangıç log std & $-1$ \\
+Ağ & 128--128 & Ağlar (politika, değer) & 128--128 \\
+$\gamma$ & 0{,}99 & $\gamma$ & 0{,}99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Her PPO modelinin yakıtının, aynı ortalama uzaklığa ayarlanmış LQR'nin
+yakıtına oranı (test tohumları). ``Domine'': model en ucuz LQR'den daha az doğru;
+parantez içi, en ucuz LQR'ye oran (alt sınır). Son sütun seçilen modelin eğitim
+adımıdır.}
+\label{tab:ratio}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_ratio_tr}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Test tohumlarında sağlamlık. Üst kısım: tutma, $\dv$ [m/s] / yılın ikinci
+yarısında RMS uzaklık [km]; PPO değerleri üç eğitim tohumu üzerinden aralıktır.
+Alt kısım: tutulan toparlanma bölümlerinin oranı; ``doy.'': itki sınırına doyurulmuş
+LQR. DQN, 2.\ koşudur.}
+\label{tab:robust}
+\setlength{\tabcolsep}{4pt}
+\input{generated/tab_robust_tr}
+\end{table}
+
+
+\end{document}

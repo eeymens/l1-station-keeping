@@ -1,0 +1,37 @@
+{
+  "algo": "ppo",
+  "env": {
+    "task": "halo-se-l1",
+    "w_pos": 0.3,
+    "w_fuel": 10.0,
+    "obs_source": "ekf_bias",
+    "episode_days": 365.0,
+    "max_offset_km": 1000.0,
+    "dr_srp_max": 2.0
+  },
+  "train": {
+    "task": "halo-se-l1",
+    "steps": 3000000,
+    "seed": 0,
+    "n_envs": 8,
+    "n_steps": 512,
+    "eval_every": 100000,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "log_std_init": -1.0,
+    "w_pos": 0.3,
+    "w_fuel": 10.0,
+    "episode_days": null,
+    "max_offset_km": null,
+    "obs": "ekf_bias",
+    "dr_srp_max": 2.0,
+    "dr_nav": "",
+    "eval_srp": "0,1",
+    "eval_nav": "1",
+    "eval_days": 365,
+    "max_minutes": 330.0,
+    "name": "ppo_halobekf_s0"
+  },
+  "checkpoint": "final",
+  "num_timesteps": 3002368
+}

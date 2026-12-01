@@ -1,0 +1,13 @@
+\begin{tabular}{lccccc}
+\toprule
+& \multicolumn{2}{c}{Tutma} & \multicolumn{2}{c}{Toparlanma} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Kontrolcü & $\dv$ [m/s] & mesafe [km] & $\dv$ [m/s] & mesafe [km] & Tutulan \\
+\midrule
+Kontrolsüz & 0 & 250 günde kayıp & 0 & 61 günde kayıp & \%0 \\
+LQR, $\rho = 3$ & 0{,}062 & 0{,}52 & 1{,}12 & 76 & \%100 \\
+DQN (2.\ koşu) & 0{,}723 & 1{,}41 & 2{,}17 & 68 & \%100 \\
+PPO, doğrusal ($p=1$) & $0{,}393 \pm 0{,}039$ & $0{,}45 \pm 0{,}04$ & $1{,}72 \pm 0{,}12$ & $72 \pm 14$ & \%100 \\
+PPO, kübik ($p=3$) & $0{,}110 \pm 0{,}007$ & $0{,}57 \pm 0{,}17$ & $1{,}46 \pm 0{,}18$ & $84 \pm 30$ & \%100 \\
+\bottomrule
+\end{tabular}
