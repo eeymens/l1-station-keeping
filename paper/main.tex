@@ -74,21 +74,24 @@ dominates \kThreeFreshDomWord\ of five training seeds, and the remaining one is
 \kThreeBestLo--\kThreeBestHi), i.e.\ on it. The same holds in three
 extensions---a SOHO-like halo orbit, a hundredfold range of navigation error
 and the Earth--Moon $L_1$ and $L_2$ points---with a narrower RL advantage. PPO
-beats only classical controllers without a filter, at the Earth--Moon points
+beats only classical controllers without a filter, on the halo with SRP while
+holding and at the Earth--Moon points in both scenarios
 (\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax$\times$ their fuel
-while holding at $L_1$) and, while holding, on the halo with SRP, and only up
+while holding at $L_1$), and only up
 to the default navigation error (at ten times it a raw LQR dominates
 \nnDrFtenLqrDom/5 agents); on the halo without SRP even a raw LQR dominates
 every raw agent (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax$\times$
-its fuel). Kalman-filtered controllers dominate the raw agents everywhere;
+its fuel). With a Kalman filter or a force estimator the classical side is at
+least as good almost everywhere, and level where it is not (at 0.1 times the
+navigation error and for one Earth--Moon $L_2$ agent in recovery);
 given the filter's estimate PPO comes within
-\pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax$\times$ of them at the Earth--Moon
+\pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax$\times$ of it at the Earth--Moon
 points (\pfEmEkfEnvMin--\pfEmEkfEnvMax$\times$ on fresh seeds) and
 \pxHaloEkfKoneHoldEnvMin--\pxHaloEkfKoneHoldEnvMax$\times$ on the halo with
 SRP, but \pxHaloEkfKzeroHoldEnvMin--\pxHaloEkfKzeroHoldEnvMax$\times$ without
-it; given a force estimate as well, \pxHaloBekfKoneHoldNondom\ of 5 halo agents
-with SRP are undominated, more accurate than any classical design at up to
-\pxHaloBekfKoneNanExtraPct\,\% more fuel than the most accurate one. We read RL's advantage as saved modelling effort rather than better
+it; given a force estimate as well, the halo agents with SRP come within
+\pbHaloBekfKoneAllMin--\pbHaloBekfKoneAllMax$\times$ but are all dominated, by
+the classical controller with the same filter. We read RL's advantage as saved modelling effort rather than better
 control. Code and data are open source.
 \end{abstract}
 
@@ -1150,8 +1153,8 @@ Floquet-EKF) families, and on fresh seeds 200--299 against the classical
 designs within 25\,\% of either envelope on the test seeds, flown again. Ranges
 over training seeds; ``(3)'': only three agents have a ratio, the others are
 more accurate than every design of that envelope (--: all five are); $^\dagger$: the range
-includes agents less accurate than every design, whose ratio is to the
-cheapest design (it only says ``dominated'' or not). $^*$: the last
+includes agents less accurate than the cheapest Pareto design, whose ratio is
+to that more accurate design (a lower bound). $^*$: the last
 checkpoint (3M steps) instead of the selected one; $k$: SRP scale. In brackets: agents that
 no classical design beats in both fuel and accuracy (of 5).}
 \label{tab:phase10}
@@ -1165,7 +1168,8 @@ no classical design beats in both fuel and accuracy (of 5).}
 \includegraphics[width=\linewidth]{paper_phase10}
 \caption{(a) Halo orbit with SRP and (b) Earth--Moon $L_1$, holding: every
 classical design (small dots, coloured by family), their envelope, and the
-agents (raw data: triangles; EKF estimate: stars). (c) Planar $L_1$ point at
+agents (raw data: triangles; EKF estimate: stars; EKF and force estimate,
+BEKF: diamonds). (c) Planar $L_1$ point at
 $k=1$: agent $\dv$ divided by the classical envelope at the agent's accuracy
 versus the navigation error (median and range over five training seeds).}
 \label{fig:phase10}
@@ -1188,8 +1192,10 @@ ratios shrink to \pxHaloRawKoneHoldEnvMin--\pxHaloRawKoneHoldEnvMax\ (raw) and
 \pxHaloEkfKoneHoldEnvMin--\pxHaloEkfKoneHoldEnvMax\ (EKF). Cancelling SRP for
 a year costs $a_{\mathrm{SRP}} \times 1$~yr $\approx \srpCancelDv$~m/s, a floor
 common to all controllers that pulls these ratios towards~1. All agents are
-still dominated by Bias-LQG, which holds \hlOneBiasDist~km at
-\hlOneBiasDv~m/s per year, essentially that floor (SOHO's orbit, unlike this
+still dominated by Bias-LQG, which forms the accurate end of the envelope: it
+holds \hlOneBiasDistMax~km for \hlOneBiasDvMin~m/s per year, essentially that
+floor, and \hlOneBiasDistMin~km, the most accurate of all designs, for
+\hlOneBiasDvMax~m/s (SOHO's orbit, unlike this
 CR3BP reference, absorbs SRP into its shape; Section~\ref{sec:missions}).
 Against the unfiltered families, which have no force estimator,
 \pxHaloRawKoneHoldSameN\ of the 5 raw agents spend only
@@ -1204,34 +1210,37 @@ is biased, which explains their large mean distances
 (\pxHaloEkfKoneHoldDistMin--\pxHaloEkfKoneHoldDistMax~km). Given the Bias-LQG
 filter's estimate and its force estimate instead, the BEKF agents come much
 closer: \pxHaloBekfKzeroHoldEnvMin--\pxHaloBekfKzeroHoldEnvMax$\times$ the
-envelope without SRP (all dominated) and, with SRP,
-\pxHaloBekfKoneHoldEnvMin--\pxHaloBekfKoneHoldEnvMax$\times$ for
-\pxHaloBekfKoneHoldEnvN\ agents, while the other
-\pxHaloBekfKoneHoldNondom\ hold \pxHaloBekfKoneNanDistMax~km or closer, more
-accurately than any classical design (the most accurate holds
-\hlOneMostAccDist~km for \hlOneMostAccDv~m/s), for
-\pxHaloBekfKoneNanDvMin--\pxHaloBekfKoneNanDvMax~m/s; they are undominated,
-also on fresh seeds (\pfHaloBekfKoneNondom/5). The model selection picked early
-checkpoints: \hlBestStepEarly\ of the \hlBestStepOf\ halo agents were selected
-at or before 500k steps (range \hlBestStepMin--\hlBestStepMax). As for the
-residual agents (Section~\ref{sec:phase8}), the reason is the selection score,
-which weighs distance less than the training reward does: as training goes on
-the agents become more accurate and more expensive, and the early checkpoint
-is another point of the same front, not an unfinished policy. The last
-(3M-step) checkpoints, flown as well (rows marked $^*$ in
-Table~\ref{tab:phase10}), confirm this: they are more accurate and more
-expensive than the selected ones, and no closer to the envelope---raw agents
+envelope without SRP and, with SRP,
+\pxHaloBekfKoneHoldEnvMin--\pxHaloBekfKoneHoldEnvMax$\times$
+(\pfHaloBekfKoneEnvMin--\pfHaloBekfKoneEnvMax$\times$ on fresh seeds). But
+all are dominated, with and without SRP, on the test and fresh seeds, and with
+SRP each by a Bias-LQG design: the classical controller with the same filter
+and force estimate holds as close for less fuel. The model selection picked
+mostly early checkpoints: \hlBestStepEarly\ of the \hlBestStepOf\ halo agents
+were selected at or before 500k steps (range \hlBestStepMin--\hlBestStepMax).
+As for the residual agents (Section~\ref{sec:phase8}), the reason is the
+selection score, which weighs distance less than the training reward does: as
+training goes on the agents mostly become more accurate and more expensive,
+and the early checkpoint is another point of the same front, not an
+unfinished policy. The last (3M-step) checkpoints, flown as well (rows marked
+$^*$ in Table~\ref{tab:phase10}), mostly confirm this: in \pqAccExp\ of the
+\pqCompareN\ agent and SRP cases (test seeds, holding) the last checkpoint is
+more accurate and more expensive than the selected one, in \pqLastDom\ it
+dominates the selected one, in \pqSelDom\ it is dominated by it, and in
+\pqCheapLess\ it is cheaper but less accurate. The raw and EKF agents' last
+checkpoints are no closer to the envelope (raw agents
 \pqHaloRawKzeroTestHoldEnvMin--\pqHaloRawKzeroTestHoldEnvMax$\times$ without
 SRP, EKF agents \pqHaloEkfKoneTestHoldEnvMin--\pqHaloEkfKoneTestHoldEnvMax$\times$
-with it---so the comparison does not hinge on the early selection. The
-exception is the BEKF family with SRP: all
-\pqHaloBekfKoneTestHoldNondom\ of its last checkpoints hold
-\pqHaloBekfKoneTestHoldDistMax~km or closer, more accurately than any
-classical design, for
-\pqHaloBekfKoneTestHoldDvMin--\pqHaloBekfKoneTestHoldDvMax~m/s, and are
-undominated on the test and fresh seeds
-(\pqHaloBekfKoneFreshHoldNondom/5). \pqLostModels\ of the
-\hlBestStepOf\ last checkpoints loses the spacecraft in recovery.
+with it), the BEKF agents' are as close as the selected ones
+(\pqHaloBekfKoneTestHoldEnvMin--\pqHaloBekfKoneTestHoldEnvMax$\times$ with
+SRP), and every last checkpoint is dominated, on the test and the fresh
+seeds, so the comparison does not hinge on the early selection. \pqLostModels\ of the
+\hlBestStepOf\ last checkpoints loses the spacecraft in recovery. Not every
+last checkpoint continues the selected agent's run: for
+\pqRerunN\ of the \pqRerunOf\ raw and EKF agents (\pqRerunList) it comes
+from a retraining with the same settings and seed that diverged from the
+selected run at its first evaluation (CI run \pqRerunRun; its training logs are
+in \texttt{experiments/}).
 
 We did not run the halo with Earth's eccentricity. Following the CR3BP halo
 rigidly in the eccentric problem costs \eccDvMin--\eccDvMax~m/s per year for
@@ -1296,7 +1305,8 @@ into a thrust limit cycle and spends up to \emTailEkfWorst~m/s in a year,
 more than ten times its median, while staying within \emTailEkfWorstDist~km;
 for the other agents the costliest episode is at most \emTailEkfOtherRatio\
 times the median. No classical design shows such a tail on the same fresh
-seeds: none of the \pTailDesigns\ near-envelope designs (both tasks) spends more
+seeds: none of the \pTailDesigns\ near-envelope designs (\pTailDesignsHalo\ halo,
+\pTailDesignsEmOne\ Earth--Moon $L_1$, \pTailDesignsEmTwo\ $L_2$) spends more
 than \pTailClassicalMax\ times its median in any episode. Nor does any of
 the \pTailHaloOf\ halo agent/SRP cases on the same seeds (none above ten times
 its median; at most \pTailHaloRawEkfMax\ for the raw and EKF agents, and
@@ -1310,18 +1320,23 @@ it has no unmodelled force, only noise.
 
 \paragraph{Summary of phase 10.} The pattern of the planar study holds in all
 three extensions, with a narrow RL advantage. The learned controller beats
-only the unfiltered classical controllers, and only while holding at the
-Earth--Moon points (there also in recovery) and on the halo with SRP, and up
+only the unfiltered classical controllers, on the halo with SRP while holding
+and at the Earth--Moon points in both scenarios, and up
 to the default navigation error (at 3$\times$ a raw LQR dominates
 \nnDrFthreeLqrDom/5 agents, at 10$\times$ \nnDrFtenLqrDom/5). On the halo
 without SRP even the raw LQR alone dominates every raw agent
 (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax$\times$ its fuel,
 \pxHaloRawKzeroHoldLqrNondom/5 undominated). Once the classical side gets a
-Kalman filter or a force estimator it is at least as good everywhere, and an
-agent given the filter's estimate comes close to it but no further; on the
-halo with SRP, given the force estimate as well, \pxHaloBekfKoneHoldNondom\ of
-5 agents are more accurate than every classical design at about the same
-fuel, and so undominated.
+Kalman filter or a force estimator it is at least as good almost everywhere,
+that is, at least as cheap at the agent's accuracy, and where it is not the
+agents are level with it: at 0.1$\times$ the navigation error the raw-data
+agents are \nnRawFpointoneMin--\nnRawFpointoneMax$\times$ its envelope
+(\nnRawFpointoneNondom\ of \nnRawFpointoneOf\ undominated), and one
+Earth--Moon $L_2$ EKF agent in recovery is \pxEmTwoEkfKzeroAcqEnvMin$\times$. An agent given the filter's estimate,
+or on the halo the force estimate as well, comes close to it but no further:
+the \pbHaloBekfKoneAllN\ BEKF rows with SRP (selected and last checkpoints,
+test and fresh seeds) are \pbHaloBekfKoneAllMin--\pbHaloBekfKoneAllMax$\times$
+the envelope and all dominated by Bias-LQG.
 
 % ===========================================================================
 \section{Discussion}
@@ -1393,7 +1408,8 @@ unknown or hard to model, and shrinks when it is known.
 \label{sec:limits}
 The main study is planar and holds the point itself; the halo orbit of
 Section~\ref{sec:halo} is a CR3BP orbit flown with SRP but without the
-eccentricity, and its agents are early checkpoints. The Earth--Moon model is a
+eccentricity, and most of its agents (\hlBestStepEarly\ of \hlBestStepOf) are
+early checkpoints. The Earth--Moon model is a
 pure CR3BP: the Sun, the Moon's eccentricity and SRP, which a lunar mission
 would have to handle, are not modelled. The absolute $\dv$
 values can be compared with real missions only in order of magnitude
@@ -1446,10 +1462,12 @@ the remaining one.
 On a halo orbit, across navigation errors from 0.1 to 10 times the default,
 and at the Earth--Moon $L_1$ and $L_2$ points the pattern is the same but
 narrower: the learned controller beats only classical controllers without a
-filter, while holding at the Earth--Moon points and on the halo with SRP, and
-only up to the default navigation error; on the halo without SRP even a raw
-LQR beats it, and with a Kalman filter or a force estimator the classical
-controller wins everywhere. Natural next steps
+filter, on the halo with SRP while holding and at the Earth--Moon points in
+both scenarios, and only up to the default navigation error; on the halo
+without SRP even a raw LQR beats it, and with a Kalman filter or a force
+estimator the classical controller is at least as good almost everywhere and
+level where it is not (at 0.1 times the navigation error and for one
+Earth--Moon $L_2$ agent in recovery). Natural next steps
 are a halo reference designed in a full ephemeris model (where the eccentricity
 matters), converged halo agents, recurrent policies trained with the Moon, and
 residual RL where the linearisation itself fails.
