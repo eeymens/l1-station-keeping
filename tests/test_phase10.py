@@ -274,8 +274,8 @@ def test_spatial_er3bp_matches_inertial_two_body_kepler():
 
 
 def test_envelope_at_flags_the_staircase_region():
-    """Beyond the least accurate classical design the envelope is the cheapest design
-    (staircase rule): flagged, so a ratio there is read as "dominated or not" only."""
+    """Beyond the cheapest Pareto design the envelope is that design (staircase rule):
+    flagged, because the ratio is then to a more accurate design (a lower bound)."""
     from cr3bp.evaluation3 import envelope_at
     dist, dv = np.array([1.0, 2.0, 4.0]), np.array([3.0, 2.0, 1.0])
     assert envelope_at(dist, dv, 2.0) == envelope_at(dist, dv, 2.0, flag=True)[0]
@@ -285,3 +285,41 @@ def test_envelope_at_flags_the_staircase_region():
     assert v == 1.0 and stair is True
     v, stair = envelope_at(dist, dv, 0.5, flag=True)
     assert np.isnan(v) and stair is False
+
+
+def test_staircase_starts_at_the_cheapest_pareto_design_not_the_least_accurate():
+    """A dominated design less accurate than the cheapest Pareto design does not move
+    the staircase region (audit of PR 4: captions said "less accurate than every design")."""
+    from cr3bp.evaluation3 import envelope_at
+    dist, dv = np.array([1.0, 2.0, 4.0, 10.0]), np.array([3.0, 2.0, 1.0, 5.0])
+    v, stair = envelope_at(dist, dv, 6.0, flag=True)
+    assert v == 1.0 and stair is True              # 6 km < 10 km, still the staircase
+
+
+def _script(name):
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "scripts" / name
+    spec = importlib.util.spec_from_file_location(name.split("_")[0] + "_m", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_bias_lqg_grid_matches_lqr_and_reaches_rho_1e_minus_3():
+    """Audit of PR 4, K-A: Bias-LQG is swept over the same r_ref as LQR and a decade
+    further in rho, and the committed halo sweep holds exactly these designs."""
+    import csv
+    from pathlib import Path
+    s27 = _script("27_phase10_classical.py")
+    des = s27.designs("halo-se-l1")
+    lqr_r = {kw["r_ref_km"] for f, kw in des if f == "LQR"}
+    bias = [kw for f, kw in des if f == "Bias-LQG"]
+    assert {kw["r_ref_km"] for kw in bias} == lqr_r
+    assert min(kw["rho"] for kw in bias) <= 1e-3
+    assert {kw["bias_walk_mps2"] for kw in bias} == {1e-11, 1e-10}
+    assert not [f for f, _ in s27.designs("point-em-l1") if f == "Bias-LQG"]
+    path = Path(__file__).resolve().parents[1] / "experiments" / "phase10_classical_halo-se-l1.csv"
+    with open(path) as fh:
+        got = {r["params"] for r in csv.DictReader(fh) if r["family"] == "Bias-LQG"}
+    assert got == {s27.key(kw) for kw in bias}

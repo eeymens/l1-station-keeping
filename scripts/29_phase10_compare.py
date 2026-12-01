@@ -37,8 +37,9 @@ unchanged by them):
     --per-family       no flying: every agent row of phase10.csv / phase10_fresh.csv
                        against all designs, the same-information families and
                        each family alone, with the staircase flag (agent less
-                       accurate than every design: a ratio there only says
-                       "not dominated") -> phase10_per_family.csv
+                       accurate than the cheapest Pareto design: the ratio is to
+                       that more accurate design, a lower bound)
+                       -> phase10_per_family.csv
 Every fresh-seed episode is cached in phase10_fresh_perseed.csv.gz (designs
 and agents; also read by scripts/30), so each is flown once.
 """
@@ -207,8 +208,9 @@ def near_envelope(des, families=None):
 
 
 def staircase(agent_dist, designs, seeds):
-    """True when the agent is less accurate than every surviving design (the
-    staircase rule of `envelope_at`): a ratio there only says "not dominated"."""
+    """True when the agent is less accurate than the cheapest Pareto design of the
+    surviving designs (the staircase rule of `envelope_at`): the ratio is then to
+    that more accurate design, a lower bound."""
     keys = [k for k, v in designs.items() if all(v[s][0] for s in seeds)]
     if not keys:
         return False
@@ -404,8 +406,8 @@ def per_family():
     """For every agent row of phase10.csv (and phase10_fresh.csv): the ratio and
     dominance against the envelope of all designs, of the same-information
     families and of each family alone, with the staircase flag (the agent is
-    less accurate than every design of that envelope, so a ratio below 1 only
-    says "not dominated"). No flying -> phase10_per_family.csv."""
+    less accurate than the cheapest Pareto design of that envelope, so the ratio
+    is to a more accurate design, a lower bound). No flying -> phase10_per_family.csv."""
     cache = load_cache()
     classical, out = {}, []
 

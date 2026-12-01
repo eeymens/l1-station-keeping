@@ -10,7 +10,7 @@ Writes experiments/phase10_tails.csv (~15 min on two cores).
 
     --extended   (audit O5) the same statistics on the same fresh seeds for the
                  halo agents (k = 0 and 1) and for every near-envelope classical
-                 design of scripts/29 (both tasks), read from the fresh-seed
+                 design of scripts/29 (all three tasks), read from the fresh-seed
                  cache of scripts/29 (run its --fresh-same-info first)
                  -> experiments/phase10_tails_extended.csv
 """

@@ -87,14 +87,16 @@ def score3(summary):
 
 def envelope_at(dist, dvs, d, flag=False):
     """Pareto envelope of classical (dist, dv) points, log-log interpolated at d,
-    as in scripts/14 and 24. Beyond the least accurate classical design it is
-    the cheapest design at all (every design is then at least as accurate as d:
-    the staircase rule of scripts/12); NaN when d is more accurate than every
-    classical design.
+    as in scripts/14 and 24. Beyond the cheapest Pareto design (the least
+    accurate point of the envelope) it is that design's delta-v: the cheapest
+    design at all, which is more accurate than d (the staircase rule of
+    scripts/12); NaN when d is more accurate than every classical design.
 
     With ``flag=True`` returns ``(value, staircase)``: ``staircase`` is True when
-    d lies beyond the least accurate classical design. A ratio to such a value
-    below 1 means only "not dominated", not "as accurate and cheaper"."""
+    d is less accurate than the cheapest Pareto design. A ratio there is to a
+    more accurate design, so it is a lower bound: below 1 it means "not
+    dominated", above 1 "dominated" (the agent is then at least that many times
+    as expensive as a design that is also more accurate)."""
     order = np.lexsort((dvs, dist))
     x, y, best = [], [], np.inf
     for i in order:
