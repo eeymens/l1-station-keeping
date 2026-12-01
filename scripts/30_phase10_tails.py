@@ -7,8 +7,15 @@ the per-agent median, mean, number of episodes above ten times the median,
 and the largest episode, so the tail is reported and not hidden in a mean.
 
 Writes experiments/phase10_tails.csv (~15 min on two cores).
+
+    --extended   (audit O5) the same statistics on the same fresh seeds for the
+                 halo agents (k = 0 and 1) and for every near-envelope classical
+                 design of scripts/29 (all three tasks), read from the fresh-seed
+                 cache of scripts/29 (run its --fresh-same-info first)
+                 -> experiments/phase10_tails_extended.csv
 """
 
+import argparse
 import csv
 import importlib.util
 from multiprocessing import Pool
@@ -38,7 +45,50 @@ def fly(name):
             "max_dist_km": float(max(r["max_dist_km"] for r in rows)), "n": len(rows)}
 
 
+def tail_stats(per_seed):
+    seeds = sorted(per_seed)
+    dv = np.array([per_seed[s][1] for s in seeds])
+    med = float(np.median(dv))
+    worst = int(np.argmax(dv))
+    return {"median_dv_mps": med, "mean_dv_mps": float(dv.mean()),
+            "n_above_10x_median": int((dv > 10.0 * med).sum()), "max_dv_mps": float(dv.max()),
+            "max_over_median": float(dv.max() / med),
+            "worst_episode_max_dist_km": float(per_seed[seeds[worst]][3]),
+            "max_dist_km": float(max(per_seed[s][3] for s in seeds)),
+            "survival": float(np.mean([per_seed[s][0] for s in seeds])), "n": len(seeds)}
+
+
+def extended():
+    cache = c29.load_cache()
+    near = {}
+    out = []
+    for (kind, task, k, sc, name), per_seed in sorted(cache.items()):
+        if sc != "holding" or len(per_seed) < len(FRESH_SEEDS):
+            continue
+        if kind == "agent" and not (name.startswith("ppo_halo") and not name.endswith("_final")):
+            continue
+        if kind == "design":
+            if (task, k) not in near:
+                near[(task, k)] = set(c29.near_envelope(c29.read_perseed(task)[(k, "holding")]))
+            if tuple(name.split("|")) not in near[(task, k)]:
+                continue
+        out.append({"kind": kind, "task": task, "k_srp": k, "name": name,
+                    **tail_stats(per_seed)})
+    with open(ROOT / "experiments" / "phase10_tails_extended.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=out[0].keys())
+        w.writeheader()
+        w.writerows(out)
+    for kind in ("agent", "design"):
+        sel = [r for r in out if r["kind"] == kind]
+        print(kind, len(sel), "max/median up to", max(r["max_over_median"] for r in sel),
+              "with >10x median:", sum(r["n_above_10x_median"] > 0 for r in sel), flush=True)
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--extended", action="store_true")
+    if ap.parse_args().extended:
+        return extended()
     with Pool(2, initializer=c29._one_thread) as pool:
         out = pool.map(fly, AGENTS)
     with open(ROOT / "experiments" / "phase10_tails.csv", "w", newline="") as fh:

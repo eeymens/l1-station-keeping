@@ -3,16 +3,16 @@
 #   make install     install the package with all extras
 #   make test        run the test suite
 #   make reproduce   regenerate every figure, CSV and paper number from the
-#                    trained models in models/: ~12 h on two cores (measured
-#                    Nov 2026): phase 7-8 sweeps ~4 h (scripts 12-15), Moon
+#                    trained models in models/: ~11.5 h on two cores (measured
+#                    Nov-Dec 2026): phase 7-8 sweeps ~4 h (scripts 12-15), Moon
 #                    sweeps ~1.5 h (18-20), K3 filter search ~3.5 h (21),
-#                    audit checks ~3.5 h (22-24), phase 10 ~3 h (27-30),
+#                    audit checks ~3.5 h (22-24), phase 10 ~2.5 h (27-31),
 #                    the rest minutes
 #   make paper       build paper/main.pdf (needs a LaTeX distribution)
 #   make rapor       build the Turkish TÜBİTAK 2204-A report paper/rapor_tr/rapor_tr.pdf
 #                    (needs LuaLaTeX, biber and biblatex-apa; see paper/rapor_tr/README.md)
 #   make train       retrain every RL agent from scratch (~13 h on one core,
-#                    plus ~20 h for the five LSTM agents; the 35 phase-10
+#                    plus ~20 h for the five LSTM agents; the 40 phase-10
 #                    agents are trained on CI, .github/workflows/train-phase10.yml;
 #                    results will differ slightly from the committed models)
 #
@@ -90,15 +90,25 @@ audit:
 	$(PYTHON) $(S)/24_lstm_frontier_check.py
 	$(PYTHON) $(S)/23_classical_thrust_limit.py
 
-# Phase 10: halo orbit, navigation error, Earth-Moon L1/L2 (~3 h on two cores):
-# classical sweeps (27, ~35 min), navigation-error sweep (28, ~50 min), agents vs.
-# classical frontier on test and fresh seeds + halo eccentricity check (29, ~1.5 h),
-# rare expensive episodes of the Earth-Moon agents on fresh seeds (30, ~15 min)
+# Phase 10: halo orbit, navigation error, Earth-Moon L1/L2 (~2.5 h on two cores,
+# with the committed fresh-seed cache experiments/phase10_fresh_perseed.csv.gz):
+# classical sweeps (27, ~40 min: the halo part 15 min, measured Dec 2026),
+# navigation-error sweep (28, ~50 min), agents vs. classical frontier on test and
+# fresh seeds + halo eccentricity check (29, ~15 min with the cache, ~1.5 h
+# without), its audit modes (--fresh-same-info and --per-family seconds with the
+# cache, --final ~12 min), rare expensive episodes of the Earth-Moon agents on
+# fresh seeds (30, ~15 min; --extended seconds, it reads the cache) and the
+# classical envelope designs' thrust (31, ~5 min)
 phase10:
-	$(PYTHON) $(S)/27_phase10_classical.py
+	$(PYTHON) $(S)/27_phase10_classical.py      # one file per task
 	$(PYTHON) $(S)/28_nav_noise.py
 	$(PYTHON) $(S)/29_phase10_compare.py
+	$(PYTHON) $(S)/29_phase10_compare.py --fresh-same-info
+	$(PYTHON) $(S)/29_phase10_compare.py --final
+	$(PYTHON) $(S)/29_phase10_compare.py --per-family
 	$(PYTHON) $(S)/30_phase10_tails.py
+	$(PYTHON) $(S)/30_phase10_tails.py --extended
+	$(PYTHON) $(S)/31_phase10_classical_thrust.py
 
 # Phase 6: every number and table in the paper, from experiments/*.csv
 paper-assets:

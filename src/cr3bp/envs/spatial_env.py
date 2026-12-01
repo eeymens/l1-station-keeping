@@ -2,13 +2,17 @@
 
 Same design as `L1StationKeepingEnv` (phases 4-9), in 3-D and for any task:
 
-Observation (14 values)
+Observation (14 values; 17 with obs_source="ekf_bias")
     deviation from the reference: [dx, dy, dz] / 1000 km, [vx, vy, vz] / (1 m/s),
     symlog of the position in km and of the velocity in mm/s, and
     (cos, sin) of the reference phase (0, 0 for a point).
     ``obs_source = "ekf"`` feeds the agent the EKF estimate of the deviation
     (`control.periodic.ExtendedKalmanFilter`, default tuning) instead of the
-    raw navigation data - the same information a classical LQG gets.
+    raw navigation data - the filter of the classical LQG and Floquet-EKF.
+    It has no constant-force state, so under SRP its estimate is biased.
+    ``obs_source = "ekf_bias"``: the filter of the classical Bias-LQG
+    (three random-walk acceleration states, bias_walk_mps2 = 1e-11); the
+    agent also sees the estimated constant acceleration / (1e-7 m/s^2).
 Action
     a in [-1, 1]^3 (norm clipped to 1), u = u_max |a|^p a/|a|, p = 3.
 Reward per control interval (scaled to one day, so it is the phase 4-9 reward)
@@ -19,7 +23,7 @@ Episodes
     and a small random velocity.
 Options
     dr_srp_max   Sun-Earth only: SRP ~ U(0, dr_srp_max) x the default (no
-                 eccentricity: see `scripts/26_halo.py` for why)
+                 eccentricity: see `scripts/29_phase10_compare.py` for why)
     dr_nav       (lo, hi): navigation error factor ~ log-uniform(lo, hi) per episode
 """
 
@@ -36,6 +40,11 @@ from ..tasks import make_task
 from .l1_env import symlog
 
 
+EKF_BIAS_WALK_MPS2 = 1e-11       # the Bias-LQG filter of scripts/27 (fixed bias_walk)
+BIAS_SCALE_MPS2 = 1e-7
+OBS_DIM = {"raw": 14, "ekf": 14, "ekf_bias": 17}
+
+
 def spatial_features(rel, phase_angle, system, periodic):
     pos_km = rel[:3] / system.KM
     vel_mps = rel[3:] / system.MPS
@@ -50,12 +59,13 @@ class SpatialObs:
     def __init__(self, env):
         self.env = env
         self.ekf = None
-        if env.obs_source == "ekf":
+        if env.obs_source in ("ekf", "ekf_bias"):
             t = env.task
             model = (halo_model(t.reference) if t.periodic
                      else point_model(t.system, t.reference.name, t.dt_days / t.system.time_days))
+            kw = {"bias_walk_mps2": EKF_BIAS_WALK_MPS2} if env.obs_source == "ekf_bias" else {}
             self.ekf = ExtendedKalmanFilter(model, t.system, t.reference, env.noise,
-                                            substep=t.substep)
+                                            substep=t.substep, **kw)
 
     def reset(self, noise=None):
         if self.ekf is not None:
@@ -72,7 +82,11 @@ class SpatialObs:
         x = obs_raw if self.ekf is None else self.ekf.update(obs_raw, phase)
         t = self.env.task
         ang = 2 * math.pi * phase / t.reference.period if t.periodic else 0.0
-        return spatial_features(x, ang, t.system, t.periodic)
+        f = spatial_features(x, ang, t.system, t.periodic)
+        if self.env.obs_source == "ekf_bias":
+            b = self.ekf.bias / t.system.MPS2 / BIAS_SCALE_MPS2
+            f = np.concatenate([f, b]).astype(np.float32)
+        return f
 
     def act(self, action):
         a = np.asarray(action, dtype=float)
@@ -108,7 +122,10 @@ class SpatialStationKeepingEnv(gym.Env):
         self.w_pos, self.w_fuel, self.fail_penalty = w_pos, w_fuel, fail_penalty
         self.u_max = t.u_max_mps2 * t.system.MPS2
         self.action_space = spaces.Box(-1.0, 1.0, shape=(3,), dtype=np.float32)
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(14,), dtype=np.float32)
+        if obs_source not in OBS_DIM:
+            raise ValueError(f"obs_source must be one of {tuple(OBS_DIM)}")
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(OBS_DIM[obs_source],),
+                                            dtype=np.float32)
         self.builder = SpatialObs(self)
         self._steps = 0
 

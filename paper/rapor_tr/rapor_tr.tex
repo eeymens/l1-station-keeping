@@ -66,9 +66,10 @@ Tekrarlayan ağlı (LSTM) politika cephenin \%\lcSaveMinPct--\lcSaveMaxPct\
 üstünde kalmış, klasik Kalman filtresi de ayarlanınca \lcCases\ durumun \the\numexpr\lcCases-\lcNondom\relax\ tanesinde domine edilmiştir. Ay'ın periyodik çekimi altında Ay ile eğitilen PPO, tutma senaryosunda
 Ay'ı modellemeyen klasik tasarımlardan daha az yakıt harcamış; Ay'ı modelleyen
 ve filtresi ayarlanan klasik kontrolcü ise bu farkı kapatmıştır. Üç boyutlu
-halo yörüngesinde ve Dünya--Ay $L_1$/$L_2$ noktalarında da Kalman filtreli ya
-da Floquet yapısını kullanan klasiklerden pahalı kalmış, Dünya--Ay'da aynı ham
-veriyi gören klasiklerden ucuz olmuştur. Sonuçlar, bu
+halo yörüngesinde (SRP ile, tutmada) ve Dünya--Ay'da (her iki senaryoda) PPO
+yalnızca filtresiz klasiklerden, varsayılan navigasyon hatasına kadar, ucuz
+olmuş; Kalman filtreli ya da kuvvet kestirimli klasiklerden neredeyse her yerde
+pahalı kalmıştır. Sonuçlar, bu
 problemde pekiştirmeli öğrenmenin kazancının daha iyi kontrolden değil,
 modelleme emeğinden tasarruftan geldiğini göstermektedir.
 
@@ -667,7 +668,7 @@ farklıdır; yalnızca mertebeler karşılaştırılmalıdır.}
 \label{sec:faz10}
 
 Simülatör, aynı hata ve yakıt modeliyle üç boyuta ve her kütle oranına
-genelleştirilmiştir (düzlemde eski simülatörü $10^{-16}$ hassasiyetle yeniden
+genelleştirilmiştir (düzlemde eski simülatörü $10^{-16}$ bağıl hassasiyetle yeniden
 üretir). Uydu artık bir \emph{referansı} izler. Halo yörüngesi, Richardson'ın
 üçüncü derece yaklaşımından \parencite{richardson1980} diferansiyel düzeltmeyle
 \parencite{howell1984} bulunmuş, $\max|z| = \hlAz$~km'lik kuzey \Lone\ halosudur:
@@ -679,20 +680,31 @@ yüzden kontrol 6 saatte bir yapılır. Beş klasik aile taranmıştır: ham ver
 periyodik LQR; yalnız kararsız Floquet modunu iptal eden klasik halo yöntemi
 \parencite{simo1987}; genişletilmiş Kalman filtresi (EKF) ile LQR (LQG); sabit
 kuvveti de kestirip iptal eden Bias-LQG; ve EKF üzerinde Floquet. PPO ajanları
-ham veriyi ya da EKF kestirimini görür (her aile 5 tohum). Ajanlar hem tüm
-klasik tasarımların zarfıyla hem de \emph{aynı bilgiyi} gören klasik ailelerle
-karşılaştırılmıştır (Tablo~\ref{tab:faz10}, Şekil~\ref{fig:faz10}).
+(her aile 5 tohum) ham veriyi, EKF kestirimini (sabit kuvvet durumu yok; SRP
+altında yanlı) ya da halo'da Bias-LQG filtresinin konum ve kuvvet kestirimini
+(BEKF) görür. Ajanlar tüm klasiklerle ve kendi türünden ailelerle (ham ajanlar
+\emph{filtresiz}: LQR, Floquet; diğerleri \emph{filtreli}) karşılaştırılmıştır;
+LQG ham ajanla aynı ölçümü alır, farkı filtresidir (Tablo~\ref{tab:faz10}).
 
 \textbf{Halo.} CR3BP'de filtre belirleyicidir: 0,6~km içinde en ucuz ham LQR
 yılda \hlRawLqrDv, en ucuz LQG \hlLqgDv~m/s harcar. Ajanlar zarfın
-\pxHaloRawKzeroHoldEnvMin--\pxHaloRawKzeroHoldEnvMax\ katındadır ve hepsi domine
-edilir. SRP eklenince her kontrolcü sabit itmeyi öder ve oran
-\pxHaloRawKoneHoldEnvMin--\pxHaloRawKoneHoldEnvMax'e iner; Bias-LQG
-\hlOneBiasDist~km'de yılda \hlOneBiasDv~m/s harcar, bu SOHO'nun 1996--2000'deki
-yılda \msLowerBoundDv~m/s'nin biraz üstü değeriyle aynı mertebededir
-\parencite{dunham2001}. Halo ajanlarının \hlBestStepOf\ tanesinin
-\hlBestStepEarly'i 500 bin adımdan önce seçilmiştir; yakınsamış politika
-değildirler. CR3BP halosunu dışmerkez problemde katı biçimde izlemek ise yılda
+\pxHaloRawKzeroHoldEnvMin--\pxHaloRawKzeroHoldEnvMax\ katındadır; tek başına ham
+LQR bile hepsini domine eder (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax\ kat).
+SRP eklenince oran \pxHaloRawKoneHoldEnvMin--\pxHaloRawKoneHoldEnvMax'e iner:
+SRP'yi bir yıl iptal etmek ($a_{\mathrm{SRP}}\times 1$~yıl $\approx \srpCancelDv$~m/s)
+ortak tabandır ve oranları 1'e çeker. Zarfın doğru ucu Bias-LQG'dir
+(\hlOneBiasDistMax~km'de \hlOneBiasDvMin, en doğru tasarım \hlOneBiasDistMin~km'de
+\hlOneBiasDvMax~m/s). Filtresiz ailelere karşı ham ajanların
+\pxHaloRawKoneHoldSameN'ü tutmada \pxHaloRawKoneHoldSameMin--\pxHaloRawKoneHoldSameMax\
+kat yakıt harcar, kalan \pxHaloRawKoneHoldSameNan'si tüm filtresiz tasarımlardan
+doğrudur; toparlanmada hepsi domine edilir. BEKF ajanları zarfın
+\pbHaloBekfKoneAllMin--\pbHaloBekfKoneAllMax\ katına yaklaşır, ama hepsini aynı
+filtreyi kullanan Bias-LQG domine eder. \hlBestStepOf\ halo ajanının
+\hlBestStepEarly\ tanesi 500 bin adımda ya da önce seçilmiştir (seçim skoru
+mesafeyi ödülden az ağırlıklandırır); 3M adımlık son noktalar \pqCompareN\
+durumun \pqAccExp\ tanesinde daha doğru ve daha pahalıdır, hepsi domine edilir.
+Ham ve EKF'li \pqRerunOf\ son noktanın \pqRerunN\ tanesi (\pqRerunList) ilk
+değerlendirmede ayrışan yeni bir eğitimdendir. CR3BP halosunu dışmerkez problemde katı biçimde izlemek ise yılda
 \eccDvMin--\eccDvMax~m/s'ye mal olur; uçmuş görevler bu yüzden referansı tam
 efemeris modelinde tasarlar.
 
@@ -701,39 +713,39 @@ efemeris modelinde tasarlar.
 katından \nnDrFtenMin--\nnDrFtenMax\ katına çıkar; hata rastgeleleştirilerek
 eğitilen DRN-PPO 10 katta \nnDrnFtenMin--\nnDrnFtenMax'tedir. Kalman filtresi
 üzerine kurulu RES-PPO 10 katta bile \nnResFtenMin--\nnResFtenMax'te kalır.
-Yalnız ham LQR'ye karşı DR-PPO 1 katta \nnDrFoneLqrMin--\nnDrFoneLqrMax\ katı
-yakıt harcar: ağ, orta düzey gürültüyü ham LQR'den iyi süzer, Kalman filtresi
-daha da iyi süzer.
+Yalnız ham LQR'ye karşı DR-PPO 1 katta \nnDrFoneLqrMin--\nnDrFoneLqrMax,
+3 katta \nnDrFthreeLqrMin--\nnDrFthreeLqrMax\ (\nnDrFthreeLqrDom/5 domine),
+10 katta \nnDrFtenLqrMin--\nnDrFtenLqrMax\ (\nnDrFtenLqrDom/5 domine) katı yakıt
+harcar: ağ orta düzey gürültüyü ham LQR'den iyi süzer, Kalman filtresi daha iyi.
 
 \textbf{Dünya--Ay.} Ham LQR $L_1$'de yılda \emOneRawLqrDv, LQG \emOneLqgFloor~m/s
 harcar. Ham PPO zarfın \pxEmOneRawKzeroHoldEnvMin--\pxEmOneRawKzeroHoldEnvMax\
-katındadır, ama aynı (ham) bilgiyi gören klasiklerin yalnızca
-\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax\ katını harcar ve bu
-ailelerce domine edilmeyen ajan sayısı \pxEmOneRawKzeroHoldSameNondom/5'tir. EKF kestirimini alan ajanlar zarfın
-\pxEmOneEkfKzeroHoldEnvMin--\pxEmOneEkfKzeroHoldEnvMax\ ($L_1$,
-\pxEmOneEkfKzeroHoldNondom/5 domine edilmeyen) ve
-\pxEmTwoEkfKzeroHoldEnvMin--\pxEmTwoEkfKzeroHoldEnvMax\ ($L_2$,
-\pxEmTwoEkfKzeroHoldNondom/5) katındadır; taze tohumlarda
-\pfEmOneEkfKzeroEnvMin--\pfEmOneEkfKzeroEnvMax\ ve
-\pfEmTwoEkfKzeroEnvMin--\pfEmTwoEkfKzeroEnvMax. Taze tohumlar ortalamanın
+katındadır, ama filtresiz klasiklerin yalnızca
+\pxEmOneRawKzeroHoldSameMin--\pxEmOneRawKzeroHoldSameMax\ katını harcar
+(\pxEmOneRawKzeroHoldSameNondom/5 domine edilmeyen; taze tohumlarda
+\pgEmOneRawKzeroSameMin--\pgEmOneRawKzeroSameMax). EKF'li ajanlar zarfın
+\pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax\ katındadır (taze tohumlarda
+\pfEmEkfEnvMin--\pfEmEkfEnvMax). Taze tohumlar ortalamanın
 gizlediği bir hatayı da gösterir: $\emTailEkfOf\times\emTailSeeds$ bölümün
 \emTailEkfEpisodes'sinde (\emTailEkfOf\ ajandan \emTailEkfAgents'inde) ajan bir itki
 döngüsüne girer ve uyduyu \emTailEkfWorstDist~km içinde tutarken yılda
-\emTailEkfWorst~m/s'ye kadar, medyanının on katından fazla harcar. Klasik tasarımlarda böyle bir kuyruk
-yoktur: test tohumlarında hiçbir bölümde medyanlarının \emClassicalTailMax\
-katından fazla harcamazlar. Yalnızca kütle oranı ve
-birimler değiştirilerek yöntem ve sonuç Dünya--Ay sistemine taşınmıştır; bu,
-ülkemizin Ay programının ileride yapabileceği libration noktası görevlerine
-uygulanabilirliği gösterir.
+\emTailEkfWorst~m/s'ye kadar, medyanının on katından fazla harcar. Aynı
+tohumlarda zarfa yakın \pTailDesigns\ klasik tasarım en fazla
+\pTailClassicalMax\ kat harcar; halo ajanlarında da 10 katı aşan bölüm yoktur.
+Dünya--Ay modeli saf
+CR3BP'dir (Güneş, Ay'ın dışmerkezliği ve SRP yok); yöntemin taşınması, Ay
+programının libration noktası görevlerine uygulanabilirliğine ilk adımdır.
 
 \begin{table}[ht]
 \centering
-\caption{Faz 10, tutma: her ailenin 5 ajanının zarf oranı (aralık) ve domine
-edilmeyen (d.e.) ajan sayısı; test tohumlarında tüm klasik tasarımlara ve aynı
-bilgiyi gören ailelere karşı, taze tohumlarda (200--299) zarfa yakın klasik
-tasarımlara karşı.}
+\caption{Faz 10, tutma: her ailenin 5 ajanının zarf oranı (aralık) ve
+köşeli parantezde domine edilmeyen ajan sayısı; tüm klasiklere ve kendi
+türünden (filtresiz ya da filtreli) ailelere karşı, test ve taze (200--299)
+tohumlarda. (3): yalnız 3 ajanın oranı var, diğerleri tüm
+tasarımlardan doğru; $^\dagger$: en ucuz Pareto tasarımından az doğru
+ajan var, oranı o tasarıma göredir (alt sınır).}
 \label{tab:faz10}
-\setlength{\tabcolsep}{3pt}
+\small\setlength{\tabcolsep}{2pt}
 \input{generated/tab_phase10_tr}
 \end{table}
 
@@ -789,12 +801,13 @@ biçiminde yorumlanmıştır: bozucu bilinmediğinde ya da modellenmesi zor oldu
 işe yarar, bilindiğinde küçülür.
 
 \textbf{Sınırlılıklar.} Ana karşılaştırma düzlemseldir ve noktanın kendisini
-tutar; Faz 10'daki halo yörüngesi CR3BP'de (SRP ile, dışmerkezliksiz) ve
-seçilen halo ajanları erken kontrol noktalarıdır. Mutlak $\dv$ değerleri gerçek görevlerle
+tutar; Faz 10'daki halo yörüngesi CR3BP'de (SRP ile, dışmerkezliksiz), Dünya--Ay
+modeli saf CR3BP'dir ve seçilen halo ajanlarının çoğu erken kontrol noktasıdır. Mutlak $\dv$ değerleri gerçek görevlerle
 yalnızca mertebe olarak karşılaştırılabilir. İtki, haftalar arayla anlık manevralar
 yerine günlük güncellenen küçük sürekli bir itmedir. Ajanların itkisi sınırlı,
 klasik tasarımlarınki sınırsızdır; bu tutmada önemsiz, toparlanmada klasik tarafın
-lehinedir. Modellenmemiş fizik dışmerkezlik, SRP ve dairesel, eş düzlemli bir Ay
+lehinedir (Faz 10 toparlanmasında karşılaştırılan zarf tasarımları halo'da
+\thrHaloAcqMax~m/s$^2$'ye çıkar, aralıkların \%\thrHaloAcqPct'ine kadarında sınırı aşar). Modellenmemiş fizik dışmerkezlik, SRP ve dairesel, eş düzlemli bir Ay
 ile sınırlıdır; gezegenler ve tam efemeris modeli yoktur, SRP alan/kütle oranı bir
 varsayımdır. Test tohumları fazlar boyunca karar vermede kullanıldığından bir
 geliştirme kümesidir; cephe iddiaları bu yüzden taze tohumlarda yeniden
@@ -813,11 +826,15 @@ onu domine etmiştir. Artık PÖ cepheye ulaşmış ama onu ilerletmemiş, LSTM-
 cepheye yaklaşmış ama ayarlı filtreyle domine edilmiştir. Ay altında, Ay ile
 eğitilen PPO Ay'ı modellemeyen klasik tasarımları tutmada geçmiş; Ay'ı modelleyen
 ve filtresi ayarlanan klasik tasarım ise \kThreeOf\ tohumdan \the\numexpr\kThreeOf-\kThreeFreshNd\relax\ tanesini domine etmiş, kalanından ise
-istatistiksel olarak ayırt edilememiştir. Halo yörüngesinde, farklı navigasyon
-hatalarında ve Dünya--Ay sisteminde de tablo aynıdır: aynı ham bilgiyle PÖ
-genel amaçlı klasik kontrolcüyü geçer (SRP'siz halo'da yörünge yapısını kullanan
-Floquet kontrolcüsü hariç); klasik tarafa Kalman filtresi, kuvvet kestirimi ya da
-Floquet yapısı verilince klasik taraf en az onun kadar iyidir.
+istatistiksel olarak ayırt edilememiştir. Halo'da, farklı navigasyon
+hatalarında ve Dünya--Ay'da tablo aynı, PÖ'nün üstünlüğü daha dardır: PÖ
+yalnızca filtresiz klasikleri geçer, SRP'li halo'da tutmada, Dünya--Ay'da her
+iki senaryoda;
+SRP'siz halo'da ham LQR bile tüm ham ajanları domine eder, hata 10 katına
+çıkınca ham LQR DR-PPO'nun \nnDrFtenLqrDom/5'ini domine eder. Kalman filtresi
+ya da kuvvet kestirimi verilince klasik taraf neredeyse her yerde en az onun
+kadar iyidir; 0,1 kat navigasyon hatasında ve bir Dünya--Ay $L_2$ toparlanma
+ajanında başabaştır.
 
 % ===========================================================================
 \section{Öneriler}

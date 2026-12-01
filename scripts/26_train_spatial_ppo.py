@@ -8,9 +8,12 @@ Same PPO hyperparameters, network (128-128) and cubic action map as DR-PPO
     python scripts/26_train_spatial_ppo.py --task halo-se-l1 --dr-srp-max 2 \
         --eval-srp 0,1 --seed 0 --name ppo_halo_s0
     python scripts/26_train_spatial_ppo.py --task point-em-l1 --seed 0 --name ppo_em1_s0
-    ... --obs ekf    the agent sees the EKF estimate (ppo_*ekf_s*)
+    ... --obs ekf       the agent sees the EKF estimate (ppo_*ekf_s*)
+    ... --obs ekf_bias  the Bias-LQG filter's estimate + its bias estimate (ppo_*bekf_s*)
 
-Writes models/<name>.zip (+ .json) and experiments/<name>_training.csv.
+Writes models/<name>.zip (+ .json; the checkpoint with the best selection
+score), models/<name>_final.zip (+ .json; the last checkpoint) and
+experiments/<name>_training.csv.
 """
 
 import argparse
@@ -90,7 +93,7 @@ def main():
     p.add_argument("--episode-days", type=float, default=None,
                    help="training episode length (default 365; 90 for Earth-Moon)")
     p.add_argument("--max-offset-km", type=float, default=None)
-    p.add_argument("--obs", choices=("raw", "ekf"), default="raw")
+    p.add_argument("--obs", choices=("raw", "ekf", "ekf_bias"), default="raw")
     p.add_argument("--dr-srp-max", type=float, default=0.0)
     p.add_argument("--dr-nav", default="", help="lo,hi navigation error factor (log-uniform)")
     p.add_argument("--eval-srp", default="0")
@@ -127,8 +130,15 @@ def main():
     model.learn(total_timesteps=args.steps, callback=CallbackList(cbs))
     print(f"Training took {(time.time() - t0) / 60:.1f} min ({model.num_timesteps} steps); "
           f"best score {cb.best:.2f}")
-    Path(model_path).with_suffix(".json").write_text(json.dumps(
-        {"algo": "ppo", "env": env_kwargs, "train": vars(args)}, indent=2) + "\n")
+    meta = {"algo": "ppo", "env": env_kwargs, "train": vars(args)}
+    Path(model_path).with_suffix(".json").write_text(json.dumps(meta, indent=2) + "\n")
+    # the last checkpoint too: the selection score weighs distance less than the
+    # training reward does, so the best-score checkpoint can be an early one
+    final_path = ROOT / "models" / f"{args.name}_final"
+    model.save(final_path)
+    final_path.with_suffix(".json").write_text(json.dumps(
+        {**meta, "checkpoint": "final", "num_timesteps": int(model.num_timesteps)},
+        indent=2) + "\n")
     (ROOT / "experiments").mkdir(exist_ok=True)
     with open(ROOT / "experiments" / f"{args.name}_training.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cb.log[0].keys())

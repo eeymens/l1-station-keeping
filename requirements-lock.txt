@@ -1,3 +1,7 @@
+# Phase 10 models were trained with: Python 3.12.16, torch 2.15.0+cpu, stable-baselines3 2.9.2,
+# gymnasium 1.4.0, numpy 2.5.5, cloudpickle 3.1.3 (CI run 46368232684, system_info.txt in each zip).
+# Evaluating them with the versions below reproduces the committed CSVs exactly; retraining
+# needs torch==2.15.0 (CPU index), as pinned in .github/workflows/train-phase10.yml.
 # Versions verified (Oct 2026) to reproduce the committed results exactly with `make reproduce` (Python 3.13, Linux x86_64).
 # Install with: pip install -r requirements-lock.txt && pip install -e . --no-deps
 numpy==2.5.3
