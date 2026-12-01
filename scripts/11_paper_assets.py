@@ -1494,6 +1494,14 @@ NAV_TAG = {0.1: "Fpointone", 0.3: "Fpointthree", 1.0: "Fone", 3.0: "Fthree", 10.
 NAV_FAM = {"DR-PPO": "Dr", "RES-PPO": "Res", "LSTM-PPO": "Lstm", "DRN-PPO": "Drn"}
 
 
+def _script27():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("c27", ROOT / "scripts" / "27_phase10_classical.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _p10_envelope(rows, sc, k=None, fams=None):
     pts = [r for r in rows if r["scenario"] == sc and float(r["survival"]) == 1.0
            and (k is None or r["k_srp"] == k) and (fams is None or r["family"] in fams)]
@@ -1555,8 +1563,22 @@ def phase10():
     macro("hlZeroEnvDistMax", num(float(env0[-1]["mean_dist_km"]), 1))
     env1 = _p10_envelope(cls["halo-se-l1"], "holding", "1.0")
     bias = [r for r in env1 if r["family"] == "Bias-LQG"]
-    macro("hlOneBiasDv", num(float(bias[0]["dv_mps"]), 2))
-    macro("hlOneBiasDist", num(float(bias[0]["mean_dist_km"]), 1))
+    # with SRP the envelope is Bias-LQG from the most accurate design of all (bias[0])
+    # to about 1 km; beyond that only Floquet designs that let SRP push them away
+    assert env1[0]["family"] == "Bias-LQG", "text: the most accurate design is a Bias-LQG"
+    assert bias == env1[:len(bias)], "text: the accurate end of the envelope is Bias-LQG"
+    macro("hlOneBiasDvMax", num(float(bias[0]["dv_mps"]), 2))
+    macro("hlOneBiasDistMin", num(float(bias[0]["mean_dist_km"]), 2))
+    macro("hlOneBiasDvMin", num(float(bias[-1]["dv_mps"]), 2))
+    macro("hlOneBiasDistMax", num(float(bias[-1]["mean_dist_km"]), 2))
+    # the most accurate design lies inside the swept grid (audit of PR 4, K-A). The LQR
+    # weight depends on rho * r_ref^2 only (r_ref 10 km, rho 100 is the same design as
+    # r_ref 100 km, rho 1), so "inside" means: a tighter weight exists in the grid
+    c27 = _script27()
+    eff = lambda d: float(d["rho"]) * float(d["r_ref_km"]) ** 2  # noqa: E731
+    p = dict(x.split("=") for x in bias[0]["params"].split(";"))
+    assert eff(p) > min(r * rr ** 2 for r in c27.BIAS_RHOS for rr in c27.BIAS_R_REFS), \
+        "the most accurate Bias-LQG design is at the edge of the grid"
     raw0 = _p10_envelope(cls["halo-se-l1"], "holding", "0.0", ("LQR",))
     lqg0 = _p10_envelope(cls["halo-se-l1"], "holding", "0.0", ("LQG",))
     # raw LQR vs LQG at about 0.6 km: the value of the filter on the halo
@@ -1608,6 +1630,12 @@ def phase10():
                 macro(fpre + "EnvMin", num(min(_finite(g("envelope_ratio"))), 2))
                 macro(fpre + "EnvMax", num(max(_finite(g("envelope_ratio"))), 2))
                 macro(fpre + "Nondom", str(fnd))
+    # raw and EKF halo agents together (README)
+    for k in ("0.0", "1.0"):
+        v = [float(r["envelope_ratio"]) for r in rows if r["scenario"] == "holding"
+             and r["k_srp"] == k and r["family"] in ("PPO halo", "PPO-EKF halo")]
+        macro(f"pxHaloRawEkf{P10_K[k]}HoldEnvMin", num(min(v), 2))
+        macro(f"pxHaloRawEkf{P10_K[k]}HoldEnvMax", num(max(v), 2))
     # halo agents: where the selected checkpoints come from
     steps = []
     for fam in ("halo", "haloekf", "halobekf"):
@@ -1619,6 +1647,7 @@ def phase10():
     macro("hlBestStepMin", f"{min(steps) // 1000}k")
     macro("hlBestStepMax", f"{max(steps) // 1000}k")
     macro("hlBestStepEarly", str(sum(s <= 500_000 for s in steps)))
+    macro("hlBestStepLate", str(sum(s > 500_000 for s in steps)))
     macro("hlBestStepOf", str(len(steps)))
     # rare expensive episodes of the Earth-Moon agents on fresh seeds (scripts/30)
     tails = load("phase10_tails.csv")
@@ -1668,8 +1697,8 @@ def phase10():
             macro(pre + "Min", num(np.nanmin(g("ratio_all")), 3))
             macro(pre + "Max", num(np.nanmax(g("ratio_all")), 3))
             macro(pre + "Nondom", str(int(len(sel) - sum(g("dominated_all")))))
-            # ratios beyond the least accurate LQR design (staircase rule) only say
-            # "not dominated" and are left out
+            # ratios beyond the cheapest Pareto LQR design (staircase rule) are to a
+            # more accurate design, lower bounds, and are left out
             lq = [v for v, st in zip(g("ratio_lqr"), g("staircase_lqr"))
                   if math.isfinite(v) and not st]
             if lq:
@@ -1713,21 +1742,44 @@ def phase10_audit():
                     macro(pre + "Max", num(max(v), 2))
                 macro(pre + "Nondom", str(int(len(sel) - sum(float(r["dominated"])
                                                                for r in sel))))
-    # BEKF agents more accurate than every classical design (halo, k = 1, holding)
-    nan = [r for r in rows if r["family"] == "PPO-BEKF halo" and r["k_srp"] == "1.0"
-           and r["scenario"] == "holding" and not math.isfinite(float(r["envelope_ratio"]))]
-    if nan:
-        macro("pxHaloBekfKoneNanDvMin", num(min(float(r["dv_mps"]) for r in nan), 2))
-        macro("pxHaloBekfKoneNanDvMax", num(max(float(r["dv_mps"]) for r in nan), 2))
-        macro("pxHaloBekfKoneNanDistMax", num(max(float(r["mean_dist_km"]) for r in nan), 2))
-    cl = [r for r in load("phase10_classical_halo-se-l1.csv") if r["k_srp"] == "1.0"
-          and r["scenario"] == "holding" and float(r["survival"]) == 1.0]
-    acc = min(cl, key=lambda r: float(r["mean_dist_km"]))
-    macro("hlOneMostAccDist", num(float(acc["mean_dist_km"]), 2))
-    macro("hlOneMostAccDv", num(float(acc["dv_mps"]), 2))
-    if nan:
-        macro("pxHaloBekfKoneNanExtraPct", num(100 * (max(float(r["dv_mps"]) for r in nan)
-                                                      / float(acc["dv_mps"]) - 1), 0))
+    # BEKF agents with SRP (audit of PR 4, K-A): every selected and last checkpoint, on
+    # the test and the fresh seeds, is dominated, and on the test seeds by a Bias-LQG
+    # design (the classical controller with the same filter)
+    bekf = [r for r in rows if r["family"] == "PPO-BEKF halo" and r["k_srp"] == "1.0"
+            and r["scenario"] == "holding"]
+    bekf_f = [r for r in fresh if r["family"] == "PPO-BEKF halo" and r["k_srp"] == "1.0"]
+    bekf_q = [r for r in final if r["family"] == "PPO-BEKF halo" and r["k_srp"] == "1.0"
+              and r["scenario"] == "holding"]
+    every = bekf + bekf_f + bekf_q
+    v = [float(r["envelope_ratio"]) for r in every]
+    macro("pbHaloBekfKoneAllMin", num(min(v), 2))
+    macro("pbHaloBekfKoneAllMax", num(max(v), 2))
+    macro("pbHaloBekfKoneAllN", str(len(every)))
+    macro("pbHaloBekfKoneAllNondom", str(int(len(every) - sum(float(r["dominated"])
+                                                            for r in every))))
+    by_bias = [r for r in every if float(r["dominated"]) == 1.0
+               and r["best_design"].startswith("Bias-LQG ")]
+    macro("pbHaloBekfKoneBiasDom", str(len(by_bias)))
+    assert len(by_bias) == len(every), "text: every BEKF row with SRP is dominated by Bias-LQG"
+    # O-A: where the agents are below the envelope of all classical designs (Kalman
+    # filtered included). The text names these cases; fail if another one appears.
+    below = [(r["family"], r["scenario"]) for r in rows + fresh
+             if math.isfinite(float(r["envelope_ratio"])) and float(r["envelope_ratio"]) < 1.0]
+    below += [(r["family"], r["scenario"]) for r in final
+              if math.isfinite(float(r["envelope_ratio"])) and float(r["envelope_ratio"]) < 1.0]
+    nn = load("nav_noise.csv")
+    nbelow = [(r["family"], float(r["nav"]), r["scenario"]) for r in nn
+              if math.isfinite(float(r["ratio_all"])) and float(r["ratio_all"]) < 1.0]
+    assert set(below) <= {("PPO-EKF EM-L2", "acquisition")}, below
+    assert all(f == 0.1 for _, f, _ in nbelow), nbelow
+    macro("pBelowN", str(len(below) + len(nbelow)))
+    lvl = [r for r in nn if float(r["nav"]) == 0.1 and r["scenario"] == "holding"
+           and r["family"] in ("DR-PPO", "DRN-PPO", "LSTM-PPO")]
+    macro("nnRawFpointoneMin", num(min(float(r["ratio_all"]) for r in lvl), 3))
+    macro("nnRawFpointoneMax", num(max(float(r["ratio_all"]) for r in lvl), 3))
+    macro("nnRawFpointoneNondom", str(int(len(lvl) - sum(float(r["dominated_all"])
+                                                         for r in lvl))))
+    macro("nnRawFpointoneOf", str(len(lvl)))
     # O6: the EKF agents at both Earth-Moon points, test and fresh seeds
     em = [float(r["envelope_ratio"]) for r in rows if r["family"] in
           ("PPO-EKF EM-L1", "PPO-EKF EM-L2") and r["scenario"] == "holding"]
@@ -1797,11 +1849,50 @@ def phase10_audit():
     lost = [r for r in final if float(r["survival"]) < 1.0]
     macro("pqLostModels", str(len({r["model"] for r in lost})))
     assert all(r["scenario"] == "acquisition" for r in lost), "text: lost in recovery only"
+    # audit of PR 4, O-C: last vs selected checkpoint (test seeds, holding), per agent and
+    # SRP level: more accurate and more expensive / the last dominates the selected /
+    # the selected dominates the last / cheaper but less accurate
+    selected = {(r["model"], r["k_srp"]): r for r in rows if r["task"] == "halo-se-l1"
+                and r["scenario"] == "holding"}
+    kinds = {"acc": 0, "last": 0, "sel": 0, "cheap": 0}
+    for q in final:
+        if q["seeds"] != "test" or q["scenario"] != "holding":
+            continue
+        s = selected[(q["model"].removesuffix("_final"), q["k_srp"])]
+        dd = float(q["mean_dist_km"]) - float(s["mean_dist_km"])
+        dv = float(q["dv_mps"]) - float(s["dv_mps"])
+        kinds["acc" if dd < 0 < dv else "last" if dd <= 0 and dv <= 0
+              else "sel" if dd >= 0 and dv >= 0 else "cheap"] += 1
+    macro("pqCompareN", str(sum(kinds.values())))
+    for k, tag in (("acc", "AccExp"), ("last", "LastDom"), ("sel", "SelDom"),
+                   ("cheap", "CheapLess")):
+        macro("pq" + tag, str(kinds[k]))
+    # which last checkpoints come from a retraining that diverged (CI run 46414036973,
+    # experiments/run46414036973/): its log differs from the selected model's from the
+    # first evaluation on
+    rerun, same = [], []
+    for path in sorted((EXP / "run46414036973").glob("*_training.csv")):
+        name = path.name.removesuffix("_training.csv")
+        new, old = load(f"run46414036973/{path.name}"), load(f"{name}_training.csv")
+        (same if all(abs(float(a["score"]) - float(b["score"])) < 0.006
+                     for a, b in zip(new, old)) else rerun).append(name)
+    macro("pqRerunRun", "46414036973")      # the folder name: the CI run id
+    macro("pqRerunN", str(len(rerun)))
+    macro("pqRerunOf", str(len(rerun) + len(same)))
+    lab = {"halo": "halo", "haloekf": "halo-EKF"}
+    groups = defaultdict(list)
+    for name in rerun:
+        fam, seed = name.removeprefix("ppo_").rsplit("_", 1)
+        groups[lab[fam]].append(seed)
+    macro("pqRerunList", "; ".join(f"{f} {', '.join(s)}" for f, s in groups.items()))
     # O5: tails on the same fresh seeds
     te = load("phase10_tails_extended.csv")
     des = [r for r in te if r["kind"] == "design"]
     halo = [r for r in te if r["kind"] == "agent"]
     macro("pTailDesigns", str(len({(r["task"], r["k_srp"], r["name"]) for r in des})))
+    for tag, task in (("Halo", "halo-se-l1"), ("EmOne", "point-em-l1"), ("EmTwo", "point-em-l2")):
+        macro(f"pTailDesigns{tag}", str(len({(r["k_srp"], r["name"]) for r in des
+                                             if r["task"] == task})))
     macro("pTailClassicalMax", num(max(float(r["max_over_median"]) for r in des), 1))
     macro("pTailClassicalAbove", str(sum(int(r["n_above_10x_median"]) > 0 for r in des)))
     macro("pTailHaloOf", str(len(halo)))
@@ -1922,10 +2013,12 @@ def phase10_figure():
         env = _p10_envelope(cl, "holding", k)
         ax.plot([float(r["mean_dist_km"]) for r in env], [float(r["dv_mps"]) for r in env],
                 color="k", lw=0.8, label="classical envelope")
-        for fam, mk, col in ((("PPO halo" if task.startswith("halo") else "PPO EM-L1"), "^",
-                              "#d35400"),
-                             (("PPO-EKF halo" if task.startswith("halo") else "PPO-EKF EM-L1"),
-                              "*", "#c0392b")):
+        agents = ((("PPO halo" if task.startswith("halo") else "PPO EM-L1"), "^", "#d35400"),
+                  (("PPO-EKF halo" if task.startswith("halo") else "PPO-EKF EM-L1"), "*",
+                   "#c0392b"))
+        if task.startswith("halo"):        # audit of PR 4: the BEKF agents too
+            agents += (("PPO-BEKF halo", "D", "#f1c40f"),)
+        for fam, mk, col in agents:
             a = [r for r in rows if r["family"] == fam and r["k_srp"] == k
                  and r["scenario"] == "holding"]
             ax.scatter([float(r["mean_dist_km"]) for r in a], [float(r["dv_mps"]) for r in a],
@@ -1978,6 +2071,24 @@ def main():
     text += "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n" for k, v in sorted(macros.items()))
     (OUT / "numbers.tex").write_text(text)
     print(f"Wrote {len(macros)} macros and the tables to {OUT.relative_to(ROOT)}/")
+    sync_readme()
+
+
+def sync_readme():
+    """README.md numbers marked <!--m:name-->value<!--/m--> are rewritten from the macros,
+    so the README cannot drift from the paper (audit of PR 4)."""
+    import re
+    path = ROOT / "README.md"
+    old = path.read_text()
+
+    def plain(m):
+        v = macros[m.group(1)].replace("{,}", ",")
+        assert "\\" not in v and "$" not in v, (m.group(1), v)
+        return f"<!--m:{m.group(1)}-->{v}<!--/m-->"
+    new = re.sub(r"<!--m:([A-Za-z]+)-->.*?<!--/m-->", plain, old)
+    if new != old:
+        path.write_text(new)
+    print(f"README.md: {len(re.findall(r'<!--m:', new))} numbers from the macros")
 
 
 if __name__ == "__main__":
