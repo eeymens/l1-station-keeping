@@ -42,3 +42,7 @@ compiles locally and on Overleaf. Compiler: pdfLaTeX.
 (`grep includegraphics main.tex` lists them; a test checks this list.)
 
 Before submitting anywhere, fill in the red **TODO** (use of AI tools).
+
+## arXiv abstract
+
+`arxiv_abstract.txt` is a plain-text abstract under arXiv's 1920-character limit (the abstract in `main.tex` is the long version). Its numbers are copied by hand from `generated/numbers.tex`; update them if the results are regenerated.
