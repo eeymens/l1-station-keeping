@@ -39,5 +39,6 @@ kenarda 2,5 cm, iki yana yaslı; bölüm sırası Özet, Amaç, Giriş, Yöntem,
 İş-Zaman Çizelgesi, Bulgular, Sonuç ve Tartışma, Öneriler, Kaynaklar (APA),
 Ekler (20 sayfanın içinde); kurum, firma, marka öne çıkarılmaz.
 
-Teslimden önce kırmızı **TODO**'ları doldur: proje ana/tematik alanı, depo
-bağlantısı, yapay zekâ kullanım beyanı.
+Teslimden önce kırmızı **TODO**'ları doldur: depo bağlantısı, yapay zekâ
+kullanım beyanı. (Proje ana/tematik alanı raporda dolu: Fizik / Havacılık ve
+Uzay Bilimleri.)
