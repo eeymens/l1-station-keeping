@@ -44,8 +44,8 @@ spends \cubHoldDv~m/s per year while holding (LQR: \lqrHoldDv~m/s). Comparing
 against LQR tuned to the \emph{same} tracking accuracy, PPO needs
 \cubRatioMin--\cubRatioMax$\times$ LQR's fuel across three training seeds and
 never reaches the LQR fuel--accuracy curve. Most of the DQN--LQR gap therefore
-came from the action representation, not from learning, but no learned agent
-reaches LQR's fuel--accuracy curve. Two single-run findings did not survive retraining with new
+came from the action representation, not from learning, but in this nominal
+model no learned agent reaches LQR's fuel--accuracy curve. Two single-run findings did not survive retraining with new
 seeds, including an apparent advantage of PPO under a thrust limit; we report
 them as a cautionary example. Finally, we fly every controller in dynamics its
 model does not contain: Earth's elliptic orbit and solar radiation pressure
@@ -82,7 +82,8 @@ to the default navigation error (at ten times it a raw LQR dominates
 \nnDrFtenLqrDom/5 agents); on the halo without SRP even a raw LQR dominates
 every raw agent (\pxHaloRawKzeroHoldLqrMin--\pxHaloRawKzeroHoldLqrMax$\times$
 its fuel). With a Kalman filter or a force estimator the classical side is at
-least as good almost everywhere, and level where it is not (at 0.1 times the
+least as good almost everywhere, and where it is not the agents sit on its
+envelope rather than below it (at 0.1 times the
 navigation error and for one Earth--Moon $L_2$ agent in recovery);
 given the filter's estimate PPO comes within
 \pxEmEkfHoldEnvMin--\pxEmEkfHoldEnvMax$\times$ of it at the Earth--Moon
@@ -1465,8 +1466,8 @@ narrower: the learned controller beats only classical controllers without a
 filter, on the halo with SRP while holding and at the Earth--Moon points in
 both scenarios, and only up to the default navigation error; on the halo
 without SRP even a raw LQR beats it, and with a Kalman filter or a force
-estimator the classical controller is at least as good almost everywhere and
-level where it is not (at 0.1 times the navigation error and for one
+estimator the classical controller is at least as good almost everywhere, and
+where it is not the agents sit on its envelope rather than below it (at 0.1 times the navigation error and for one
 Earth--Moon $L_2$ agent in recovery). Natural next steps
 are a halo reference designed in a full ephemeris model (where the eccentricity
 matters), converged halo agents, recurrent policies trained with the Moon, and
