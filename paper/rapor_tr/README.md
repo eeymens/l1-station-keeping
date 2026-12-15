@@ -39,6 +39,18 @@ kenarda 2,5 cm, iki yana yaslı; bölüm sırası Özet, Amaç, Giriş, Yöntem,
 İş-Zaman Çizelgesi, Bulgular, Sonuç ve Tartışma, Öneriler, Kaynaklar (APA),
 Ekler (20 sayfanın içinde); kurum, firma, marka öne çıkarılmaz.
 
-Teslimden önce kırmızı **TODO**'ları doldur: depo bağlantısı, yapay zekâ
-kullanım beyanı. (Proje ana/tematik alanı raporda dolu: Fizik / Havacılık ve
-Uzay Bilimleri.)
+Kırmızı **TODO** notu kalmadı: depo bağlantısı rapora konmuyor (adres kullanıcı
+adını gösteriyor), yapay zekâ kullanım beyanı yazıldı. Proje ana/tematik alanı
+raporda dolu: Fizik / Havacılık ve Uzay Bilimleri. `tests/test_rapor_tr.py`
+yeni bir TODO kalırsa hata verir.
+
+## LaTeX kurmadan PDF
+
+`.github/workflows/rapor.yml` her PR'da ve `main`'e her gönderimde raporu
+LuaLaTeX ile derler, sayfa sayısını (≤ 20) ve PDF'te TODO kalmadığını kontrol
+eder, PDF'i **rapor_tr-pdf** adlı yapıt (artifact) olarak yükler: GitHub'da
+Actions > rapor > son çalıştırma > Artifacts. Aynı iş `11_paper_assets.py` ve
+`25_rapor_tr_assets.py`'yi yeniden çalıştırıp `paper/generated`,
+`paper/rapor_tr/generated` ve README sayılarının işlenmiş CSV'lerle aynı
+kaldığını da denetler. Runner'da Times New Roman olmadığı için PDF, ölçüleri
+birebir aynı Liberation Serif ile çıkar (depodaki `rapor_tr.pdf` de öyle).
