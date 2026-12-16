@@ -73,3 +73,11 @@ def test_report_uses_no_english_macro_words():
     tex = (RAPOR / "rapor_tr.tex").read_text()
     for name in ("kThreeFreshDomWord", "kThreeFreshNdWord", "moDrmRecAgnAbove", "lcWalkTop"):
         assert f"\\{name}" not in tex
+
+
+def test_no_todo_left_in_report():
+    """Teslim edilecek raporda kırmızı TODO notu kalmamalı (tanımlar hariç)."""
+    text = (RAPOR / "rapor_tr.tex").read_text(encoding="utf-8")
+    uses = [line for line in text.splitlines()
+            if ("\\todo{" in line or "\\todoin{" in line) and "newcommand" not in line]
+    assert uses == []
