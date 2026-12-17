@@ -22,6 +22,9 @@
 \DeclareLanguageMapping{turkish}{turkish-apa}
 \addbibresource{kaynaklar.bib}
 \usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,babel}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figures/}}
@@ -33,6 +36,10 @@
 \newcommand{\todo}[1]{\fcolorbox{red}{red!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\color{red}\textbf{TODO:} #1}}}
 \newcommand{\Lone}{$L_1$}
 \newcommand{\todoin}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+% Taslak: Claude'un önerdiği cümleler. Eymen kendi sözleriyle yeniden yazıp
+% \taslak{...} sarmalayıcısını kaldırmalı; main'de "TASLAK" kalırsa CI hata verir.
+\definecolor{taslakrenk}{RGB}{0,70,160}
+\newcommand{\taslak}[1]{\textcolor{taslakrenk}{\textsuperscript{\textbf{[TASLAK]}}\,#1}}
 
 \begin{document}
 
@@ -130,14 +137,26 @@ bildirilmiştir. Öte yandan PÖ sonuçlarının eğitim tohumuna duyarlı oldu�
 tek koşudan çıkarılan sonuçların yanıltıcı olabileceği bilinmektedir
 \parencite{henderson2018,agarwal2021}.
 
-Bu projeyi önceki çalışmalardan ayıran yönler şunlardır: (i) LQR ve PÖ
-ajanları birebir aynı fiziği, hatayı ve yakıt hesabını görür; her rastgele
-çekiliş tüm kontrolcüler için aynıdır. (ii) Karşılaştırma tek bir klasik
-tasarıma karşı değil, yakıt--doğruluk düzleminde aynı doğruluğa ayarlanmış
-klasik tasarımlara (Pareto cephesine) karşı yapılır. (iii) PÖ'nün kazanabileceği
-düşünülen durumlar (modelde olmayan kuvvetler) ayrıca sınanır ve klasik taraf da
-aynı özenle ayarlanır. (iv) Tüm cephe iddiaları, hiçbir karara katılmamış taze
-tohumlarda yeniden kontrol edilir; iddiayı zayıflatan sonuçlar raporda tutulur.
+Bu projeyi önceki çalışmalardan ayıran yönler şunlardır:
+
+\begin{center}
+\fbox{\begin{minipage}{0.95\linewidth}
+\textbf{\taslak{Bu projenin katkısı: eşit doğrulukta kıyas protokolü.}}
+\begin{enumerate}[label=(\roman*),leftmargin=2.2em,itemsep=1pt,topsep=3pt]
+\item LQR ve PÖ ajanları birebir aynı fiziği, hatayı ve yakıt hesabını görür;
+her rastgele çekiliş tüm kontrolcüler için aynıdır.
+\item Karşılaştırma tek bir klasik tasarıma karşı değil, yakıt--doğruluk
+düzleminde aynı doğruluğa ayarlanmış klasik tasarımlara (Pareto cephesine) karşı
+yapılır.
+\item PÖ'nün kazanabileceği düşünülen durumlar (modelde olmayan kuvvetler) ayrıca
+sınanır ve klasik taraf da aynı özenle ayarlanır.
+\item Tüm cephe iddiaları, hiçbir karara katılmamış taze tohumlarda yeniden
+kontrol edilir; iddiayı zayıflatan sonuçlar raporda tutulur.
+\end{enumerate}
+\taslak{Bu protokol \Lone'e özgü değildir; öğrenen bir kontrolcünün klasik
+kontrolle karşılaştırıldığı her probleme uygulanabilir.}
+\end{minipage}}
+\end{center}
 
 % ===========================================================================
 \section{Yöntem}
@@ -504,26 +523,10 @@ Bias-LQR cephesi boyunca kaydırır; diğer ajanlar cephenin üstündedir.}
 \end{figure}
 
 \textbf{Tutulan model, az eğitilmiş bir artıktır.} Her RES-PPO modeli ilk kontrol
-noktasıdır: \resCkBestStep\ adımda, yani toplam \resCkTotalSteps\ adımlık eğitimin \%\resCkPctTrained\ kadarında. Seçim skoru en yüksek burada
-(\resCkFirstMin--\resCkFirstMax) olmuş, eğitim ilerledikçe
-sonda \resCkLastMin--\resCkLastMax\ değerine düşmüştür (Şekil~\ref{fig:res}); sıfır artıkla
-tabanın kendisi daha da yüksek skor alır (\resCkBase). Nedeni, eğitim ödülü ile
+noktasıdır: \resCkBestStep\ adımda, yani toplam \resCkTotalSteps\ adımlık eğitimin \%\resCkPctTrained\ kadarında. Nedeni, eğitim ödülü ile
 seçim skoru arasındaki uyumsuzluktur: bir yıllık bölümde ödül uzaklığı yakıta göre
-skordakinden yaklaşık \resCkWeightRatio\ kat ağır tartar. Eğitim ajanı daha sıkı
-ve pahalı izlemeye iter, skor bunu cezalandırır ve tabana en yakın kontrol noktası
-kazanır. Bu nedenle artık sonuçları yakınsamış bir politikanın değil, tabanını
-cephe boyunca kaydıran hafif eğitilmiş bir düzeltmenin sonuçlarıdır. RES-PPO-M
-için de aynı durum geçerlidir (skor \resmCkFirstMin--\resmCkFirstMax\ değerinden \resmCkLastMin--\resmCkLastMax\ değerine düşer, taban \resmCkBase).
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{res_kontrol_noktalari}
-\caption{Artık ajanların tüm kontrol noktalarının model seçim skoru (tohum 0--4,
-yüksek daha iyi), her aile için beş eğitim tohumu. İki aile de ilk kontrol
-noktasını tutar (siyah nokta); kesikli çizgi, aynı biçimde uçurulan tek başına
-taban kontrolcüdür.}
-\label{fig:res}
-\end{figure}
+skordakinden yaklaşık \resCkWeightRatio\ kat ağır tartar. Bu nedenle artık sonuçları yakınsamış bir politikanın değil, tabanını
+cephe boyunca kaydıran hafif eğitilmiş bir düzeltmenin sonuçlarıdır.
 
 \textbf{Taze tohumlarda doğrulama.} Yüzde birin altındaki farklar özen
 gerektirdiğinden tutma iddiası 100 taze tohumda, şiddet başına
@@ -548,25 +551,12 @@ Test tohumlarında tutmada \lsNondomOf\ durumun \lsNondom\ tanesi \mmDesigns\ ta
 tohumlar ayrı tutularak sınanmıştır: şiddet başına \lcGrid\ tasarımlık yoğun bir
 klasik ızgara (Bias-LQR filtresinin rastgele yürüyüş adımı $\sigma_d$ ve LQI'nin
 integral süresi dahil) \lcScreenFirst--\lcScreenLast\ eleme tohumlarında elenmiş,
-seçilen \lcKeptMin--\lcKeptMax\ tasarım ve ajanlar taze tohumlarda uçurulmuştur
-(Tablo~\ref{tab:lstm-check}). Yalnızca varsayılan filtreli tasarımlara karşı
+seçilen \lcKeptMin--\lcKeptMax\ tasarım ve ajanlar taze tohumlarda uçurulmuştur. Yalnızca varsayılan filtreli tasarımlara karşı
 \lcCases\ durumun \lcNondomDefault\ tanesi domine edilmez. \textbf{Filtrenin rastgele yürüyüşü de ayarlanınca domine edilmeyen durum sayısı \lcNondom/\lcCases\ olur:} LSTM-PPO zarfın \lcEnvMin--\lcEnvMax\ katındadır ($k \ge 1$'de en
 çok \lcEnvKoneMax), tüm bootstrap aralıkları 1'in üstündedir. Ayrıca SRP yokken
 ($k = 0$) bellek yakıta mal olur (DR-PPO'nun \lsKzeroVsDr\ katı) ve toparlanmada
 \lsAcqOf\ durumun \lsAcqDom\ tanesi domine edilir. LSTM-PPO, Kalman filtresinin
 yaptığını ayarlı bir filtreden biraz daha kötü yapmayı öğrenmiştir.
-
-\begin{table}[ht]
-\centering
-\caption{LSTM-PPO, SRP'li tutma, taze tohumlar 200--299: eğitim tohumu başına
-yakıt ve ortalama uzaklık, aynı uzaklıkta klasik zarfa oran (\%95 eşleştirilmiş
-bootstrap aralığıyla) ve bir klasik tasarımın onu domine edip etmediği.
-``Varsayılan filtre'': şiddet başına \lcConfDesigns\ doğrulama tasarımı;
-``ayarlı filtre'': bunlar artı eleme tohumlarından seçilen tasarımlar.}
-\label{tab:lstm-check}
-\setlength{\tabcolsep}{4pt}
-\input{generated/tab_lstm_check_tr}
-\end{table}
 
 \subsection{Ay: sabit bileşenin üstünde salınan bir bozucu}
 
@@ -795,7 +785,47 @@ Harmonic-LQR) ve filtresini ayarlayan klasik mühendis cepheye geri döner: hiç
 PÖ tohumu cephenin anlamlı ölçüde altında değildir. Bu sonuçlar, bu problemde
 PÖ'nün üstünlüğünün kontrol kalitesinden değil modelleme maliyetinden geldiği
 biçiminde yorumlanmıştır: bozucu bilinmediğinde ya da modellenmesi zor olduğunda
-işe yarar, bilindiğinde küçülür.
+işe yarar, bilindiğinde küçülür. \taslak{Genel kural olarak, bu problemde PÖ'nün
+değeri bozucuyu modellemenin maliyetiyle orantılıdır; Şekil~\ref{fig:karar} bu
+kuralı bir karar şeması olarak özetler.}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  kutu/.style={draw, align=center, text width=4.1cm, inner sep=3pt},
+  soru/.style={kutu, rounded corners, fill=gray!10, minimum height=14mm},
+  ok/.style={-{Stealth}, thick}, et/.style={inner sep=2pt}]
+\node[soru, anchor=north] (q1) at (0,0)    {Bozucu kuvvet kontrolcünün modelinde var mı?};
+\node[soru, anchor=north] (q2) at (5.5,0) {Modellemesi ucuz mu? (bilinen biçim, birkaç düzine satır)};
+\node[kutu, anchor=north, minimum height=14mm] (a3) at (11,0) {\textbf{PÖ ile öğren:} Ay ile eğitilen PPO tutmada \%\kThreeAgnSaveMin--\kThreeAgnSaveMax\ daha az yakıt harcar.};
+\node[kutu, anchor=north] (a1) at (0,-2.1)    {\textbf{Klasik kontrol:} LQR ve Kalman filtresi; nominal problemde hiçbir PÖ ajanı klasik cepheyi geçmedi.};
+\node[kutu, anchor=north] (a2) at (5.5,-2.1) {\textbf{Modelle:} Bias-LQR (SRP), Harmonic-LQR (Ay); klasik taraf cepheye döner.};
+\draw[ok] (q1.east) -- node[et, above] {hayır} (q2.west);
+\draw[ok] (q2.east) -- node[et, above] {hayır} (q2.east -| a3.west);
+\draw[ok] (q1) -- node[et, right] {evet} (a1);
+\draw[ok] (q2) -- node[et, right] {evet} (a2);
+\end{tikzpicture}
+\caption{\taslak{Bulguların karar şeması olarak özeti. Yüzdeler, Ay'ı modellemeyen
+en iyi klasik tasarımlara göre taze tohumlarda aynı doğruluktaki yakıt
+tasarrufudur; Ay'ı modelleyen klasik tasarımlar karşısında bu fark kalmaz.}}
+\label{fig:karar}
+\end{figure}
+
+\textbf{\taslak{Bu fark gerçek bir görevde ne demek?}} \taslak{\Lone\ bugün de
+kullanılan bir konumdur: NOAA'nın uzay havası erken uyarı uydusu SOLAR-1, Ocak
+2026'da \Lone'deki yörüngesine yerleşmiştir \parencite{noaa2026solar1}. Bu
+noktadaki uyduların ömrünü çoğu zaman yakıt belirler; ACE yörüngesini korumak için
+yılda yaklaşık 1,4~kg (3~lbm) yakıt kullanır ve kalan yakıtı 2028 civarına kadar
+yeter \parencite{ace2026}. Ay ile eğitilen PPO'nun Ay'ı modellemeyen klasik
+tasarımlara göre tasarrufu, taze tohumlarda yılda \fuelSaveMin--\fuelSaveMax~m/s'dir.
+Roket denklemi}
+\begin{equation}
+m_\text{yakıt} = m_0\left(1 - e^{-\dv/(I_\text{sp}\, g_0)}\right)
+\end{equation}
+\taslak{ile, kütlesi \fuelMassKg~kg ve özgül itkisi \fuelIsp~s olan varsayımsal bir
+uydu için bu \fuelYears\ yılda \fuelKgMin--\fuelKgMax~kg yakıt eder. Ancak Ay'ı
+modelleyen klasik kontrolcü karşısında bu tasarruf ortadan kalkar; dolayısıyla bu
+kilogramlar PÖ'nün değil, Ay'ı modellememenin bedelidir.}
 
 \textbf{Sınırlılıklar.} Ana karşılaştırma düzlemseldir ve noktanın kendisini
 tutar; Faz 10'daki halo yörüngesi CR3BP'de (SRP ile, dışmerkezliksiz), Dünya--Ay
@@ -843,11 +873,8 @@ bir ödülle, yakınsayana kadar eğitilmelidir. (3) Artık ajanlar, seçim
 skoruyla uyumlu bir ödülle yeniden eğitilmeli ve yakınsamış politikalar
 değerlendirilmelidir. (4) Ay ile eğitilen tekrarlayan politikalar ve tam efemeris
 modeli denenmelidir. (5) DQN sonucu birden çok eğitim tohumuyla tekrarlanmalıdır.
-Benzer çalışmalar yapacaklara öneriler: öğrenen bir kontrolcüyü tek bir klasik
-tasarımla değil, aynı doğruluğa ayarlanmış klasik tasarımlarla karşılaştırın;
-klasik tarafı (filtreler dahil) öğrenen tarafla aynı özenle ayarlayın; her
-sonucu birden çok eğitim tohumunda tekrarlayın; test sonuçlarına bakarak verilen
-kararlardan sonra iddiaları hiç kullanılmamış tohumlarda yeniden sınayın.
+\taslak{Benzer çalışmalar yapacaklara önerimiz, Giriş'teki eşit doğrulukta kıyas
+protokolünü uygulamalarıdır.}
 
 \section*{Yapay Zekâ Kullanım Beyanı}
 

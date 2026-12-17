@@ -1341,6 +1341,19 @@ def k3():
     macro("kThreeAgnMax", num(max(agn), 2))
     macro("kThreeAgnSaveMin", f"{100 * (1 - max(agn)):.0f}")
     macro("kThreeAgnSaveMax", f"{100 * (1 - min(agn)):.0f}")
+    # Worked example for the Turkish report: the yearly saving over the Moon-agnostic
+    # classical designs, in m/s and in propellant via the rocket equation. The spacecraft
+    # mass, specific impulse and mission length are illustrative assumptions.
+    m0, isp, years, g0 = 600.0, 220.0, 10, 9.80665
+    save = [f(r, "dv_mps") * (1 / f(r, "agnostic_ratio") - 1) for r in fresh]
+    kg = lambda dv: m0 * (1 - math.exp(-dv * years / (isp * g0)))  # noqa: E731
+    macro("fuelMassKg", f"{m0:.0f}")
+    macro("fuelIsp", f"{isp:.0f}")
+    macro("fuelYears", str(years))
+    macro("fuelSaveMin", num(min(save), 2))
+    macro("fuelSaveMax", num(max(save), 2))
+    macro("fuelKgMin", num(kg(min(save)), 1))
+    macro("fuelKgMax", num(kg(max(save)), 1))
     harm = [f(r, "Harmonic-LQR_ratio") for r in fresh]
     macro("kThreeHarmMin", f"{min(harm):.3f}")
     macro("kThreeHarmMax", f"{max(harm):.3f}")
