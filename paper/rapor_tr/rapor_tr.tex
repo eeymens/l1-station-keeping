@@ -141,7 +141,7 @@ Bu projeyi önceki çalışmalardan ayıran yönler şunlardır:
 
 \begin{center}
 \fbox{\begin{minipage}{0.95\linewidth}
-\textbf{\taslak{Bu projenin katkısı: eşit doğrulukta kıyas protokolü.}}
+\textbf{Eşit İsabet Kıyası}
 \begin{enumerate}[label=(\roman*),leftmargin=2.2em,itemsep=1pt,topsep=3pt]
 \item LQR ve PÖ ajanları birebir aynı fiziği, hatayı ve yakıt hesabını görür;
 her rastgele çekiliş tüm kontrolcüler için aynıdır.
@@ -153,8 +153,9 @@ sınanır ve klasik taraf da aynı özenle ayarlanır.
 \item Tüm cephe iddiaları, hiçbir karara katılmamış taze tohumlarda yeniden
 kontrol edilir; iddiayı zayıflatan sonuçlar raporda tutulur.
 \end{enumerate}
-\taslak{Bu protokol \Lone'e özgü değildir; öğrenen bir kontrolcünün klasik
-kontrolle karşılaştırıldığı her probleme uygulanabilir.}
+Bir drone az enerji harcıyor diye hemen seçilmemeli; rüzgârda da denenmeli,
+deneme birden fazla kez tekrarlanmalı ve drone'un tam istenen yerde durduğundan
+emin olunmalıdır.
 \end{minipage}}
 \end{center}
 
@@ -785,9 +786,10 @@ Harmonic-LQR) ve filtresini ayarlayan klasik mühendis cepheye geri döner: hiç
 PÖ tohumu cephenin anlamlı ölçüde altında değildir. Bu sonuçlar, bu problemde
 PÖ'nün üstünlüğünün kontrol kalitesinden değil modelleme maliyetinden geldiği
 biçiminde yorumlanmıştır: bozucu bilinmediğinde ya da modellenmesi zor olduğunda
-işe yarar, bilindiğinde küçülür. \taslak{Genel kural olarak, bu problemde PÖ'nün
-değeri bozucuyu modellemenin maliyetiyle orantılıdır; Şekil~\ref{fig:karar} bu
-kuralı bir karar şeması olarak özetler.}
+işe yarar, bilindiğinde küçülür. Klasik kontrol, kendisine adım adım
+anlatılan işi çok iyi yapar ama anlatılmayan bir durumda ne yapacağını bilemez.
+Yapay zekâ ise bunu deneyerek öğrenebilir; sonucu en mükemmel olmasa da
+mükemmele yakındır (Şekil~\ref{fig:karar}).
 
 \begin{figure}[ht]
 \centering
@@ -805,27 +807,31 @@ kuralı bir karar şeması olarak özetler.}
 \draw[ok] (q1) -- node[et, right] {evet} (a1);
 \draw[ok] (q2) -- node[et, right] {evet} (a2);
 \end{tikzpicture}
-\caption{\taslak{Bulguların karar şeması olarak özeti. Yüzdeler, Ay'ı modellemeyen
-en iyi klasik tasarımlara göre taze tohumlarda aynı doğruluktaki yakıt
-tasarrufudur; Ay'ı modelleyen klasik tasarımlar karşısında bu fark kalmaz. Şekil, Claude (Anthropic) yardımıyla hazırlanmıştır.}}
+\caption{Şekil, hangi durumda hangi kontrolün seçileceğini gösterir.
+\%\kThreeAgnSaveMin--\kThreeAgnSaveMax\ yakıt tasarrufu, Ay'ın anlatılmadığı klasik
+kontrole karşıdır (taze tohumlarda, aynı doğrulukta). Ne istendiği klasik kontrole
+net anlatılınca o da işi çok iyi yapar ve fark kalmaz. Şekil, Claude (Anthropic)
+yardımıyla hazırlanmıştır.}
 \label{fig:karar}
 \end{figure}
 
-\textbf{\taslak{Bu fark gerçek bir görevde ne demek?}} \taslak{\Lone\ bugün de
-kullanılan bir konumdur: NOAA'nın uzay havası erken uyarı uydusu SOLAR-1, Ocak
-2026'da \Lone'deki yörüngesine yerleşmiştir \parencite{noaa2026solar1}. Bu
-noktadaki uyduların ömrünü çoğu zaman yakıt belirler; ACE yörüngesini korumak için
-yılda yaklaşık 1,4~kg (3~lbm) yakıt kullanır ve kalan yakıtı 2028 civarına kadar
-yeter \parencite{ace2026}. Ay ile eğitilen PPO'nun Ay'ı modellemeyen klasik
-tasarımlara göre tasarrufu, taze tohumlarda yılda \fuelSaveMin--\fuelSaveMax~m/s'dir.
-Roket denklemi}
+\textbf{Bu fark gerçek bir görevde ne demek?} \Lone\ kararlı bir nokta değildir;
+uydu oraya bir kez bırakılınca kendi kendine kalmaz, yakıtı bitince uzaya
+sürüklenir. \Lone\ bugün de kullanılmaktadır: NOAA'nın uzay havası erken uyarı
+uydusu SOLAR-1, Ocak 2026'da \Lone'deki yörüngesine yerleşmiştir
+\parencite{noaa2026solar1}. ACE yörüngesini korumak için yılda yaklaşık 1,4~kg
+(3~lbm) yakıt kullanır ve kalan yakıtı 2028 civarına kadar yeter
+\parencite{ace2026}. Ay ile eğitilen PPO'nun Ay'ı modellemeyen klasik tasarımlara
+göre tasarrufu, taze tohumlarda yılda \fuelSaveMin--\fuelSaveMax~m/s'dir. Roket
+denklemi
 \begin{equation}
 m_\text{yakıt} = m_0\left(1 - e^{-\dv/(I_\text{sp}\, g_0)}\right)
 \end{equation}
-\taslak{ile, kütlesi \fuelMassKg~kg ve özgül itkisi \fuelIsp~s olan varsayımsal bir
-uydu için bu \fuelYears\ yılda \fuelKgMin--\fuelKgMax~kg yakıt eder. Ancak Ay'ı
-modelleyen klasik kontrolcü karşısında bu tasarruf ortadan kalkar; dolayısıyla bu
-kilogramlar PÖ'nün değil, Ay'ı modellememenin bedelidir.}
+ile, kütlesi \fuelMassKg~kg ve özgül itkisi \fuelIsp~s olan örnek bir uydu için
+(bu iki değer gerçek bir uydunun değil, örnek değerlerdir) bu \fuelYears\ yılda
+\fuelKgMin--\fuelKgMax~kg yakıt eder. Bu yüzden birkaç kilo yakıt fazladan görev
+süresi demektir ve uydunun maliyeti daha çok yıla yayılır. Ay klasik kontrole
+anlatılmışsa bu kazanç kalmaz.
 
 \textbf{Sınırlılıklar.} Ana karşılaştırma düzlemseldir ve noktanın kendisini
 tutar; Faz 10'daki halo yörüngesi CR3BP'de (SRP ile, dışmerkezliksiz), Dünya--Ay
@@ -873,27 +879,35 @@ bir ödülle, yakınsayana kadar eğitilmelidir. (3) Artık ajanlar, seçim
 skoruyla uyumlu bir ödülle yeniden eğitilmeli ve yakınsamış politikalar
 değerlendirilmelidir. (4) Ay ile eğitilen tekrarlayan politikalar ve tam efemeris
 modeli denenmelidir. (5) DQN sonucu birden çok eğitim tohumuyla tekrarlanmalıdır.
-\taslak{Benzer çalışmalar yapacaklara önerimiz, Giriş'teki eşit doğrulukta kıyas
-protokolünü uygulamalarıdır.}
+Benzer çalışma yapacaklar az yakıt harcayanı hemen seçmesin, önce Eşit
+İsabet Kıyası ile denesin.
 
 \section*{Yapay Zekâ Kullanım Beyanı}
 
 \taslak{\textbf{Araç:} Claude (Anthropic); proje boyunca 2026 yılında Claude Code
-ve Claude Duet üzerinden kullanılan sürümler. \textbf{Kullanıldığı yerler ve
-niteliği:} (1) Simülasyon, kontrolcü ve analiz kodunun yazılması ve hata
-ayıklanması; rapordaki tablo, şekil ve sayıları deney verilerinden üreten
-betikler de bu kapsamdadır (kod üretme). (2) Raporun yaratıcılık ve etki
-kısmı için içerik önerileri: Giriş'teki kıyas protokolü kutusu, Sonuç'taki genel
-kural cümlesi, karar şeması (Şekil~\ref{fig:karar}) ve yakıt--kilogram örneği;
-bunların fikri, ilk taslağı, şeklin çizim kodu ve hesabı yapan kod (taslak
-oluşturma, şekil taslağı). Bu bölümlerin son metni proje sahibi tarafından
-yazılmıştır. (3) Başvuru kurallarının özetlenmesi ve iki kaynağın (ACE ve
-SOLAR-1 sayfaları) bulunması (literatür desteği). Proje fikri, araştırma sorusu,
-deney tasarımı, verilerin yorumlanması ve rapor metni proje sahibine aittir.
-Yapay zekâ yardımıyla yazılan kod otomatik testlerle denetlenmiştir:
-Lagrange noktalarının denge noktası olduğu, L1'in uzaklığının bilinen değerle
-örtüştüğü, Jacobi sabitinin korunduğu ve kontrolcülerin kapalı döngüde kararlı
-olduğu doğrulanmıştır.}
+ve Claude Duet üzerinden kullanılan sürümler. Projede başka bir üretken yapay
+zekâ aracı kullanılmamıştır. \textbf{Kullanıldığı yerler ve niteliği:}
+(1) Simülasyon, kontrolcü ve analiz kodunun yazılması ve hata ayıklanması;
+rapordaki tablo, şekil ve sayıları deney verilerinden üreten betikler de bu
+kapsamdadır (kod üretme). (2) Raporun yaratıcılık ve etki kısmı: Giriş'teki
+kıyas kutusunun, karar şemasının (Şekil~\ref{fig:karar}) ve yakıt--kilogram
+örneğinin eklenmesini Claude önermiştir. Claude sonuçları proje sahibine
+örnekler ve sorularla açıklamış, kutu adı için seçenekler sunmuş (ad proje
+sahibi tarafından seçilmiştir) ve proje sahibinin kendi açıklamalarını
+kısaltarak kutunun son cümlesine, Sonuç'taki genel kurala, Şekil~\ref{fig:karar}'ün
+açıklamasına, gerçek görev paragrafına ve Öneriler'deki son cümleye
+dönüştürmüştür; bu cümlelerdeki fikirler proje sahibine aittir. Şeklin çizim
+kodu ve kutu yazıları, gerçek görev paragrafının başlığı ve kaynaklı olgu ve
+sayı cümleleri ile yakıt hesabını yapan kod Claude tarafından yazılmıştır
+(metin kısaltma, şekil taslağı, kod üretme). Rapor 20 sayfaya sığdırılırken bir
+şekil, bir tablo ve bazı cümleler Claude'un önerisiyle çıkarılmıştır. (3) Başvuru
+kurallarının özetlenmesi ve iki kaynağın (ACE ve SOLAR-1 sayfaları) bulunması
+(literatür desteği). Proje fikri, araştırma sorusu, deney tasarımı, verilerin
+yorumlanması ve raporun geri kalan metni proje sahibine aittir. Yapay zekâ
+yardımıyla yazılan kod otomatik testlerle denetlenmiştir: Lagrange noktalarının
+denge noktası olduğu, L1'in uzaklığının bilinen değerle örtüştüğü, Jacobi
+sabitinin korunduğu ve kontrolcülerin kapalı döngüde kararlı olduğu
+doğrulanmıştır.}
 
 \FloatBarrier
 \printbibliography[title={Kaynaklar}]
