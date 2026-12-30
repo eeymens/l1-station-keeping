@@ -35,6 +35,15 @@ jobs:
             echo "::error::rapor_tr.pdf still contains a TODO note"; exit 1
           fi
           pdffonts rapor_tr.pdf
+      - name: No draft (TASLAK) text left on main
+        # Draft sentences are marked \taslak{...} and print "TASLAK" in the PDF. They are
+        # allowed on a pull request, so its PDF can be reviewed, but not on main.
+        if: github.event_name != 'pull_request'
+        working-directory: paper/rapor_tr
+        run: |
+          if pdftotext rapor_tr.pdf - | grep -n "TASLAK"; then
+            echo "::error::rapor_tr.pdf still contains draft (TASLAK) text"; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: rapor_tr-pdf
